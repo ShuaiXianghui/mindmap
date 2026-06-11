@@ -19,7 +19,10 @@ open index.html
 - **多导图管理** — 创建、切换、删除、重命名
 - **智能导入** — 支持 7 种 JSON 格式自动识别（AI 生成的 JSON 可直接导入）
 - **导出** — JSON 格式导出 / PNG 图片导出
+- **链接预览** — 为节点设置链接，右侧面板 iframe 分屏预览网页
+- **节点笔记** — 为任意节点添加 Markdown 笔记，自动保存
 - **主题切换** — 浅色 / 深色模式
+- **中英文切换** — 支持中文/English 界面语言切换
 - **节点折叠** — 点击节点旁圆形按钮展开/收起子节点
 - **键盘快捷键** — Tab 加子节点、Enter 加兄弟节点、Space 编辑、Ctrl+S 保存
 - **自动保存** — 每次操作后 500ms 自动保存到 localStorage
@@ -82,10 +85,11 @@ AI 生成的 JSON 格式很自由，以下格式都能自动识别：
 
 ```
 .
-├── index.html          # 主应用（单文件）
+├── index.html          # 主应用（单文件，含 HTML/CSS/JS）
 ├── server.py           # CLI 本地服务器
 ├── mindmap             # CLI 启动脚本
-└── CLAUDE.md           # Claude Code 配置
+├── CLAUDE.md           # Claude Code 配置
+└── README.md
 ```
 
 ## 许可
