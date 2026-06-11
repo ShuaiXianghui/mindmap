@@ -401,6 +401,221 @@ body {
 
 /* File input hidden */
 #import-input { display: none; }
+
+/* Right Panel */
+:root {
+  --panel-width: 380px;
+}
+
+.right-panel {
+  width: var(--panel-width);
+  min-width: 280px;
+  max-width: 60vw;
+  background: var(--surface);
+  border-left: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  flex-shrink: 0;
+  position: relative;
+  transition: background var(--transition), border-color var(--transition), width 0.25s ease, min-width 0.25s ease, border 0.25s ease;
+  overflow: hidden;
+}
+
+.right-panel.collapsed {
+  width: 0;
+  min-width: 0;
+  border-left: none;
+}
+
+.panel-resize-handle {
+  position: absolute;
+  left: -3px;
+  top: 0;
+  bottom: 0;
+  width: 6px;
+  cursor: col-resize;
+  z-index: 10;
+  transition: background 0.15s;
+}
+.panel-resize-handle:hover,
+.panel-resize-handle.dragging {
+  background: var(--accent);
+  opacity: 0.3;
+}
+
+.panel-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 6px 10px;
+  border-bottom: 1px solid var(--border);
+  flex-shrink: 0;
+  min-height: 37px;
+  transition: border-color var(--transition);
+}
+
+.panel-tabs {
+  display: flex;
+  gap: 2px;
+}
+
+.panel-tab {
+  padding: 4px 10px;
+  border: none;
+  background: transparent;
+  color: var(--text-secondary);
+  font-size: 12px;
+  border-radius: 5px;
+  cursor: pointer;
+  font-family: inherit;
+  transition: all 0.15s;
+}
+.panel-tab:hover { background: rgba(0,0,0,.06); color: var(--text); }
+[data-theme="dark"] .panel-tab:hover { background: rgba(255,255,255,.08); }
+.panel-tab.active {
+  background: var(--accent);
+  color: #fff;
+}
+.panel-tab.active:hover {
+  background: var(--accent-hover);
+  color: #fff;
+}
+
+.panel-close {
+  border: none;
+  background: none;
+  cursor: pointer;
+  font-size: 18px;
+  color: var(--text-secondary);
+  padding: 2px 6px;
+  border-radius: 4px;
+  line-height: 1;
+  font-family: inherit;
+}
+.panel-close:hover { background: rgba(0,0,0,.06); color: var(--text); }
+[data-theme="dark"] .panel-close:hover { background: rgba(255,255,255,.08); }
+
+.panel-body {
+  flex: 1;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+}
+
+.panel-content {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+/* Link Tab */
+.panel-link-input-row {
+  display: flex;
+  gap: 6px;
+  padding: 8px 10px;
+  border-bottom: 1px solid var(--border);
+  flex-shrink: 0;
+  transition: border-color var(--transition);
+}
+.panel-link-input-row input {
+  flex: 1;
+  padding: 5px 8px;
+  border: 1px solid var(--border);
+  border-radius: 5px;
+  font-size: 12px;
+  background: var(--bg);
+  color: var(--text);
+  font-family: inherit;
+  outline: none;
+  transition: border-color var(--transition);
+}
+.panel-link-input-row input:focus { border-color: var(--accent); }
+.panel-link-input-row button {
+  padding: 5px 10px;
+  border: 1px solid var(--accent);
+  border-radius: 5px;
+  background: var(--accent);
+  color: #fff;
+  font-size: 12px;
+  cursor: pointer;
+  font-family: inherit;
+  white-space: nowrap;
+  transition: background 0.15s;
+}
+.panel-link-input-row button:hover { background: var(--accent-hover); }
+.panel-link-input-row .open-external {
+  background: var(--surface);
+  color: var(--text);
+  border-color: var(--border);
+}
+.panel-link-input-row .open-external:hover { background: var(--bg); }
+
+.panel-iframe-wrapper {
+  flex: 1;
+  position: relative;
+  background: #fff;
+}
+[data-theme="dark"] .panel-iframe-wrapper { background: #1c1c1e; }
+.panel-iframe-wrapper iframe {
+  width: 100%;
+  height: 100%;
+  border: none;
+}
+
+.panel-empty {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--text-secondary);
+  font-size: 13px;
+  padding: 20px;
+  text-align: center;
+  line-height: 1.5;
+}
+
+/* Note Tab */
+#node-note-input {
+  flex: 1;
+  padding: 12px;
+  border: none;
+  background: var(--bg);
+  color: var(--text);
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+  font-size: 13px;
+  line-height: 1.7;
+  resize: none;
+  outline: none;
+  transition: background var(--transition), color var(--transition);
+}
+
+/* Panel toggle button (floating on right edge when panel collapsed) */
+.panel-toggle-hint {
+  position: absolute;
+  right: 0;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 24px;
+  height: 56px;
+  border: 1px solid var(--border);
+  border-right: none;
+  border-radius: 6px 0 0 6px;
+  background: var(--surface);
+  color: var(--text-secondary);
+  cursor: pointer;
+  font-size: 11px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 89;
+  opacity: 0;
+  transition: opacity 0.2s, background var(--transition), border-color var(--transition);
+  font-family: inherit;
+}
+.map-container:hover .panel-toggle-hint,
+.panel-toggle-hint.visible { opacity: 1; }
+.panel-toggle-hint:hover { background: var(--bg); color: var(--accent); }
 </style>
 
 <script>
@@ -455,6 +670,19 @@ const I18N = {
     centralTopic: '中心主题',
     autoImported: '已从 auto-load.json 导入',
     importedFromArray: '导入的导图',
+    linkPreview: '链接',
+    noteTab: '笔记',
+    linkPlaceholder: '输入链接地址...',
+    notePlaceholder: '在此记录想法...',
+    setLink: '设置',
+    openExternal: '↗',
+    openPanel: '打开侧边面板',
+    closePanel: '关闭面板',
+    noLink: '暂无链接\n选中节点后可设置链接',
+    noNote: '暂无笔记\n选中节点后可添加笔记',
+    selectNodeHint: '选中一个节点查看详情',
+    linkSaved: '链接已保存',
+    selectNode: '选中节点',
   },
   en: {
     title: 'Mind Map',
@@ -505,6 +733,19 @@ const I18N = {
     centralTopic: 'Central Topic',
     autoImported: 'Imported from auto-load.json',
     importedFromArray: 'Imported map',
+    linkPreview: 'Link',
+    noteTab: 'Note',
+    linkPlaceholder: 'Enter URL...',
+    notePlaceholder: 'Write notes here...',
+    setLink: 'Set',
+    openExternal: '↗',
+    openPanel: 'Open side panel',
+    closePanel: 'Close panel',
+    noLink: 'No link set\nSelect a node to add a link',
+    noNote: 'No notes yet\nSelect a node to add notes',
+    selectNodeHint: 'Select a node to view details',
+    linkSaved: 'Link saved',
+    selectNode: 'Select node',
   },
 };
 
@@ -542,6 +783,10 @@ function applyI18n() {
   document.querySelectorAll('[data-i18n-title]').forEach(function(el) {
     var key = el.getAttribute('data-i18n-title');
     if (key) el.title = t(key);
+  });
+  document.querySelectorAll('[data-i18n-placeholder]').forEach(function(el) {
+    var key = el.getAttribute('data-i18n-placeholder');
+    if (key) el.placeholder = t(key);
   });
 }
 </script>
@@ -593,6 +838,35 @@ function applyI18n() {
   </aside>
   <div class="map-container" id="map-container">
     <div id="map" style="width:100%;height:100%"></div>
+    <button class="panel-toggle-hint" id="panel-toggle-hint" onclick="App.toggleRightPanel()" data-i18n-title="openPanel">◀</button>
+  </div>
+
+  <!-- Right Panel -->
+  <div class="right-panel collapsed" id="right-panel">
+    <div class="panel-resize-handle" id="panel-resize-handle"></div>
+    <div class="panel-header">
+      <div class="panel-tabs">
+        <button class="panel-tab active" data-tab="link" id="tab-link" data-i18n="linkPreview">Link</button>
+        <button class="panel-tab" data-tab="note" id="tab-note" data-i18n="noteTab">Note</button>
+      </div>
+      <button class="panel-close" onclick="App.toggleRightPanel()" data-i18n-title="closePanel">×</button>
+    </div>
+    <div class="panel-body">
+      <div class="panel-content" id="panel-link">
+        <div class="panel-link-input-row">
+          <input type="url" id="node-link-input" data-i18n-placeholder="linkPlaceholder" placeholder="https://...">
+          <button id="node-link-set-btn" data-i18n="setLink">Set</button>
+          <button id="node-link-open-btn" class="open-external" data-i18n="openExternal" style="display:none">↗</button>
+        </div>
+        <div class="panel-iframe-wrapper" id="link-preview-wrapper">
+          <iframe id="link-preview-iframe" sandbox="allow-scripts allow-same-origin allow-forms allow-popups"></iframe>
+        </div>
+        <div class="panel-empty" id="link-empty" data-i18n="noLink">No link set for this node</div>
+      </div>
+      <div class="panel-content hidden" id="panel-note">
+        <textarea id="node-note-input" data-i18n-placeholder="notePlaceholder" placeholder="Write notes here..."></textarea>
+      </div>
+    </div>
   </div>
 </div>
 
@@ -623,6 +897,10 @@ const App = (() => {
   let mei = null;
   let state = { maps: [], currentMapId: null, theme: 'light' };
   let saveTimer = null;
+  let noteTimer = null;
+  let selectedNode = null;
+  let panelTab = 'link';
+  let panelVisible = false;
 
   // ===== Storage =====
   function loadState() {
@@ -678,14 +956,39 @@ const App = (() => {
     mei = new (ME())({
       el: '#map',
       direction: MindElixir.SIDE ?? 2,
+      contextMenu: true,
+      contextMenuOption: {
+        focus: true,
+        link: true,
+      },
     });
     mei.init(data);
-    mei.bus.addListener('operation', () => {
+    mei.bus.addListener('operation', (op) => {
       autoSave();
+      // Clear panel selection if selected node was removed
+      if (op && op.name === 'removeNode' && selectedNode) {
+        selectedNode = null;
+        updatePanelEmpty();
+      }
+    });
+    // Listen for node selection to update right panel
+    mei.bus.addListener('selectNodes', (nodes) => {
+      if (nodes && nodes.length > 0) {
+        onNodeSelected(nodes[0]);
+      } else {
+        onNodeSelected(null);
+      }
+    });
+    mei.bus.addListener('selectNewNode', (node) => {
+      onNodeSelected(node);
     });
   }
 
   function loadMindMap(id) {
+    // Clear panel selection when switching maps
+    selectedNode = null;
+    updatePanelEmpty();
+
     let data = loadMapData(id);
     // Fix old double-wrapped data: { nodeData: { nodeData: {...} } }
     if (data && data.nodeData && data.nodeData.nodeData) {
@@ -732,6 +1035,188 @@ const App = (() => {
       saveState();
       renderMapList();
     }
+  }
+
+  // ===== Right Panel =====
+  function onNodeSelected(node) {
+    if (!node || !node.id) {
+      selectedNode = null;
+      updatePanelEmpty();
+      return;
+    }
+    selectedNode = node; // Direct reference to Mind Elixir nodeObj
+    updatePanelContent();
+    // Auto-open panel if node has a hyperlink
+    if (node.hyperLink && !panelVisible) {
+      toggleRightPanel();
+    }
+  }
+
+  function updatePanelContent() {
+    if (!selectedNode) {
+      updatePanelEmpty();
+      return;
+    }
+    // Update link tab
+    var linkInput = document.getElementById('node-link-input');
+    var linkIframe = document.getElementById('link-preview-iframe');
+    var linkEmpty = document.getElementById('link-empty');
+    var linkWrapper = document.getElementById('link-preview-wrapper');
+    var openBtn = document.getElementById('node-link-open-btn');
+    var link = selectedNode.hyperLink || '';
+
+    if (linkInput) linkInput.value = link;
+    if (link) {
+      if (linkEmpty) linkEmpty.style.display = 'none';
+      if (linkWrapper) linkWrapper.style.display = '';
+      if (openBtn) openBtn.style.display = '';
+      if (linkIframe) {
+        try { linkIframe.src = link; } catch(e) {}
+      }
+    } else {
+      if (linkEmpty) linkEmpty.style.display = '';
+      if (linkWrapper) linkWrapper.style.display = 'none';
+      if (openBtn) openBtn.style.display = 'none';
+    }
+
+    // Update note tab
+    var noteInput = document.getElementById('node-note-input');
+    if (noteInput) {
+      noteInput.value = selectedNode.note || '';
+    }
+  }
+
+  function updatePanelEmpty() {
+    var linkInput = document.getElementById('node-link-input');
+    var linkEmpty = document.getElementById('link-empty');
+    var linkWrapper = document.getElementById('link-preview-wrapper');
+    var openBtn = document.getElementById('node-link-open-btn');
+    var noteInput = document.getElementById('node-note-input');
+    var linkIframe = document.getElementById('link-preview-iframe');
+
+    if (linkInput) linkInput.value = '';
+    if (linkEmpty) linkEmpty.style.display = '';
+    if (linkWrapper) linkWrapper.style.display = 'none';
+    if (openBtn) openBtn.style.display = 'none';
+    if (noteInput) noteInput.value = '';
+    if (linkIframe) linkIframe.src = 'about:blank';
+  }
+
+  function toggleRightPanel() {
+    var panel = document.getElementById('right-panel');
+    var hint = document.getElementById('panel-toggle-hint');
+    if (!panel) return;
+    panelVisible = !panelVisible;
+    if (panelVisible) {
+      panel.classList.remove('collapsed');
+      if (hint) { hint.classList.remove('visible'); hint.textContent = '▶'; }
+    } else {
+      panel.classList.add('collapsed');
+      if (hint) hint.textContent = '◀';
+    }
+    // Re-render Mind Elixir to fill available space after transition
+    if (mei && mei.refresh) {
+      setTimeout(function() {
+        try {
+          if (mei && mei.refresh) {
+            var data = mei.getData();
+            if (data) mei.refresh(data.nodeData ? data : { nodeData: data });
+          }
+        } catch(e) {}
+      }, 350);
+    }
+  }
+
+  function setPanelTab(tab) {
+    panelTab = tab;
+    document.querySelectorAll('.panel-tab').forEach(function(el) {
+      el.classList.toggle('active', el.getAttribute('data-tab') === tab);
+    });
+    document.getElementById('panel-link').classList.toggle('hidden', tab !== 'link');
+    document.getElementById('panel-note').classList.toggle('hidden', tab !== 'note');
+  }
+
+  function setNodeLink() {
+    if (!selectedNode || !selectedNode.id) return;
+    var linkInput = document.getElementById('node-link-input');
+    var url = (linkInput && linkInput.value.trim()) || '';
+    // Modify node object directly (it's a reference to Mind Elixir's internal data)
+    if (url) {
+      selectedNode.hyperLink = url;
+    } else {
+      delete selectedNode.hyperLink;
+    }
+    updatePanelContent();
+    autoSave();
+    toast(t('linkSaved'));
+  }
+
+  function saveNodeNote() {
+    if (!selectedNode || !selectedNode.id) return;
+    clearTimeout(noteTimer);
+    noteTimer = setTimeout(function() {
+      var noteInput = document.getElementById('node-note-input');
+      if (!noteInput) return;
+      var noteText = noteInput.value || '';
+      // Modify node object directly (it's a reference to Mind Elixir's internal data)
+      if (noteText) {
+        selectedNode.note = noteText;
+      } else {
+        delete selectedNode.note;
+      }
+      autoSave();
+    }, 600);
+  }
+
+  function openLinkExternally() {
+    if (selectedNode && selectedNode.hyperLink) {
+      window.open(selectedNode.hyperLink, '_blank');
+    }
+  }
+
+  // Panel resize
+  function initPanelResize() {
+    var handle = document.getElementById('panel-resize-handle');
+    var panel = document.getElementById('right-panel');
+    if (!handle || !panel) return;
+
+    var startX, startWidth;
+    handle.addEventListener('mousedown', function(e) {
+      if (panel.classList.contains('collapsed')) return;
+      startX = e.clientX;
+      startWidth = panel.offsetWidth;
+      handle.classList.add('dragging');
+      document.body.style.cursor = 'col-resize';
+      document.body.style.userSelect = 'none';
+
+      function onMove(ev) {
+        var dx = startX - ev.clientX;
+        var newWidth = startWidth + dx;
+        newWidth = Math.max(280, Math.min(newWidth, window.innerWidth * 0.6));
+        panel.style.width = newWidth + 'px';
+      }
+
+      function onUp() {
+        handle.classList.remove('dragging');
+        document.body.style.cursor = '';
+        document.body.style.userSelect = '';
+        document.removeEventListener('mousemove', onMove);
+        document.removeEventListener('mouseup', onUp);
+        if (mei && mei.refresh) {
+          setTimeout(function() {
+            try {
+              if (mei && mei.refresh) {
+                var data = mei.getData();
+                if (data) mei.refresh(data.nodeData ? data : { nodeData: data });
+              }
+            } catch(e) {}
+          }, 200);
+        }
+      }
+
+      document.addEventListener('mousemove', onMove);
+      document.addEventListener('mouseup', onUp);
+    });
   }
 
   // ===== Map management =====
@@ -861,6 +1346,12 @@ const App = (() => {
     };
     if (node.direction !== undefined && node.direction !== null) {
       n.direction = node.direction;
+    }
+    if (node.hyperLink || node.hyperlink || node.link || node.url) {
+      n.hyperLink = node.hyperLink || node.hyperlink || node.link || node.url;
+    }
+    if (node.note || node.notes || node.description) {
+      n.note = node.note || node.notes || node.description;
     }
     if (node.children && Array.isArray(node.children)) {
       const kids = [];
@@ -1053,6 +1544,25 @@ const App = (() => {
     // CLI mode: auto-import from server
     autoImport();
 
+    // Init right panel events
+    initPanelResize();
+
+    // Tab switching
+    document.getElementById('tab-link').addEventListener('click', function() { setPanelTab('link'); });
+    document.getElementById('tab-note').addEventListener('click', function() { setPanelTab('note'); });
+
+    // Link set button
+    document.getElementById('node-link-set-btn').addEventListener('click', function() { setNodeLink(); });
+    // Link open external button
+    document.getElementById('node-link-open-btn').addEventListener('click', function() { openLinkExternally(); });
+    // Link input: set on Enter key
+    document.getElementById('node-link-input').addEventListener('keydown', function(e) {
+      if (e.key === 'Enter') { e.preventDefault(); setNodeLink(); }
+    });
+
+    // Note input: auto-save on input
+    document.getElementById('node-note-input').addEventListener('input', function() { saveNodeNote(); });
+
     // Keyboard shortcuts
     document.addEventListener('keydown', e => {
       // Ctrl+S: save
@@ -1063,6 +1573,8 @@ const App = (() => {
       // Escape: close panels
       if (e.key === 'Escape') {
         document.getElementById('shortcuts-panel').classList.add('hidden');
+        // Also close right panel
+        if (panelVisible) toggleRightPanel();
       }
     });
 
@@ -1091,6 +1603,10 @@ const App = (() => {
     importJSON,
     toggleTheme,
     toggleShortcuts,
+    toggleRightPanel,
+    setPanelTab,
+    setNodeLink,
+    openLinkExternally,
   };
 })();
 
