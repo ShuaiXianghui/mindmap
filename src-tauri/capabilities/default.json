@@ -1,0 +1,9 @@
+{
+  "$schema": "https://raw.githubusercontent.com/niceplace/v2/main/capabilities/default.json",
+  "identifier": "default",
+  "description": "Default capabilities",
+  "windows": ["main"],
+  "permissions": [
+    "core:default"
+  ]
+}

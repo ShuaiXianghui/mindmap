@@ -9,3 +9,7 @@ landing.html
 __pycache__/
 *.pyc
 .claude/
+node_modules/
+dist/
+dist-frontend/
+src-tauri/target/

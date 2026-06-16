@@ -7,7 +7,7 @@
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
 <title>Mind Map</title>
-<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/mind-elixir@5.11.2/dist/MindElixir.css">
+<link rel="stylesheet" href="vendor/MindElixir.css">
 <style>
 :root {
   --bg: #f5f5f7;
@@ -887,8 +887,8 @@ function applyI18n() {
 <!-- Import input -->
 <input type="file" id="import-input" accept=".json" onchange="App.importJSON(event)">
 
-<script src="https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/mind-elixir@5.11.2/dist/MindElixir.iife.js"></script>
+<script src="vendor/html2canvas.min.js"></script>
+<script src="vendor/MindElixir.iife.js"></script>
 <script>
 const App = (() => {
   const STORAGE_KEY = 'mindmap_app';
@@ -1170,7 +1170,12 @@ const App = (() => {
 
   function openLinkExternally() {
     if (selectedNode && selectedNode.hyperLink) {
-      window.open(selectedNode.hyperLink, '_blank');
+      // Tauri: use native shell to open in system browser
+      if (window.__TAURI__) {
+        window.__TAURI__.core.invoke('open_external', { url: selectedNode.hyperLink });
+      } else {
+        window.open(selectedNode.hyperLink, '_blank');
+      }
     }
   }
 
