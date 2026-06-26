@@ -8,6 +8,7 @@ const URLS = {
   'MindElixir.iife.js': 'https://cdn.jsdelivr.net/npm/mind-elixir@5.11.2/dist/MindElixir.iife.js',
   'html2canvas.min.js': 'https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js',
   'jszip.min.js': 'https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js',
+  'lz-string.min.js': 'https://cdn.jsdelivr.net/npm/lz-string@1.5.0/libs/lz-string.min.js',
 };
 
 function download(url, dest) {

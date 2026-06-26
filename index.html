@@ -692,6 +692,11 @@ const I18N = {
     selectNodeHint: '选中一个节点查看详情',
     linkSaved: '链接已保存',
     selectNode: '选中节点',
+    share: '分享',
+    shareTitle: '生成分享链接',
+    shareCopied: '分享链接已复制到剪贴板 ✓',
+    shareTooLarge: '导图数据过大，链接可能被截断',
+    shareImported: '已从分享链接导入导图',
   },
   en: {
     title: 'Mind Map',
@@ -764,6 +769,11 @@ const I18N = {
     selectNodeHint: 'Select a node to view details',
     linkSaved: 'Link saved',
     selectNode: 'Select node',
+    share: 'Share',
+    shareTitle: 'Generate share link',
+    shareCopied: 'Share link copied to clipboard ✓',
+    shareTooLarge: 'Mind map is too large, the link may be truncated',
+    shareImported: 'Imported mind map from shared link',
   },
 };
 
@@ -831,6 +841,10 @@ function applyI18n() {
   <button onclick="document.getElementById('import-input').click()" data-i18n-title="importTitle">
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
     <span data-i18n="import">Import</span>
+  </button>
+  <button onclick="App.shareMap()" data-i18n-title="shareTitle">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.59" y1="13.51" x2="15.42" y2="17.49"/><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"/></svg>
+    <span data-i18n="share">Share</span>
   </button>
   <div class="sep"></div>
   <button onclick="App.toggleTheme()" id="theme-btn" data-i18n-title="themeTitle">
@@ -906,6 +920,7 @@ function applyI18n() {
 <input type="file" id="import-input" accept=".json" onchange="App.importJSON(event)">
 
 <script src="vendor/html2canvas.min.js"></script>
+<script src="vendor/lz-string.min.js"></script>
 <script src="vendor/MindElixir.iife.js"></script>
 <script>
 const App = (() => {
@@ -1414,6 +1429,59 @@ const App = (() => {
     }
   }
 
+  // Generate shareable URL with compressed mind map data
+  function shareMap() {
+    if (!mei || !state.currentMapId) return;
+    var data = mei.getData();
+    if (!data) return;
+    try {
+      var json = JSON.stringify(data);
+      var compressed = LZString.compressToEncodedURIComponent(json);
+      // Warn if URL is very long (>7500 chars approaches 8KB server limits)
+      if (compressed.length > 7500) {
+        toast(t('shareTooLarge'));
+      }
+      var url = window.location.origin + window.location.pathname + '#share=' + compressed;
+      navigator.clipboard.writeText(url).then(function() {
+        toast(t('shareCopied'));
+      }).catch(function() {
+        prompt(t('shareCopied'), url);
+      });
+    } catch (e) {
+      console.error('[share] Failed to generate share URL:', e);
+    }
+  }
+
+  // Load mind map data from shared URL hash
+  function loadFromShareURL() {
+    var hash = window.location.hash;
+    var match = hash.match(/^#share=(.+)$/);
+    if (!match) return false;
+    try {
+      var json = LZString.decompressFromEncodedURIComponent(match[1]);
+      var data = JSON.parse(json);
+      // Validate minimum structure
+      if (!data || !data.nodeData || !data.nodeData.topic) {
+        throw new Error('Invalid shared data');
+      }
+      // Generate a new map ID and save
+      var id = 'm_' + Date.now() + '_' + Math.random().toString(36).slice(2, 8);
+      var name = data.nodeData.topic;
+      saveMapData(id, data);
+      state.maps.unshift({ id: id, name: name, createdAt: Date.now(), updatedAt: Date.now() });
+      state.currentMapId = id;
+      saveState();
+      // Clear hash to prevent duplicate maps on reload
+      history.replaceState(null, '', window.location.pathname + window.location.search);
+      toast(t('shareImported'));
+      return true;
+    } catch (e) {
+      console.error('[share] Failed to load shared map:', e);
+      toast(t('importFail') + e.message);
+      return false;
+    }
+  }
+
   // Convert generic JSON tree to Mind Elixir node data format
   function normalizeNode(node, idCounter) {
     if (!node || typeof node !== 'object') return null;
@@ -1611,12 +1679,19 @@ const App = (() => {
     loadState();
     applyTheme();
     applyI18n();
-    renderMapList();
 
-    if (state.maps.length === 0) {
+    // Check for shared map from URL hash first
+    if (loadFromShareURL()) {
+      // Shared map was loaded — render it
+      loadMindMap(state.currentMapId);
+      renderMapList();
+      document.querySelector('.map-container').classList.remove('hidden');
+    } else if (state.maps.length === 0) {
       // First time: create a default map
+      renderMapList();
       createMap(t('defaultMap'));
     } else {
+      renderMapList();
       const currentId = state.currentMapId || state.maps[0].id;
       switchMap(currentId);
     }
@@ -1691,6 +1766,7 @@ const App = (() => {
     setPanelTab,
     setNodeLink,
     openLinkExternally,
+    shareMap,
   };
 })();
 
