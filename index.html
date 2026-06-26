@@ -639,10 +639,19 @@ const I18N = {
     delete: '删除',
     addChild: '添加子节点',
     addSibling: '添加兄弟节点',
+    addParent: '添加父节点',
     editNode: '编辑节点',
     deleteNode: '删除节点',
     undo: '撤销',
     redo: '重做',
+    focusMode: '专注模式',
+    cancelFocus: '取消专注模式',
+    moveUp: '上移',
+    moveDown: '下移',
+    contextLink: '连线',
+    contextBidirectionalLink: '双向连线',
+    contextSummary: '摘要',
+    clickTargetNode: '请点击目标节点',
     saveK: '保存',
     zoom: '缩放',
     zoomDetail: '滚轮 / 双指捏合',
@@ -702,10 +711,19 @@ const I18N = {
     delete: 'Delete',
     addChild: 'Add child',
     addSibling: 'Add sibling',
+    addParent: 'Add parent',
     editNode: 'Edit node',
     deleteNode: 'Delete node',
     undo: 'Undo',
     redo: 'Redo',
+    focusMode: 'Focus Mode',
+    cancelFocus: 'Cancel Focus Mode',
+    moveUp: 'Move up',
+    moveDown: 'Move down',
+    contextLink: 'Link',
+    contextBidirectionalLink: 'Bidirectional Link',
+    contextSummary: 'Summary',
+    clickTargetNode: 'Please click the target node',
     saveK: 'Save',
     zoom: 'Zoom',
     zoomDetail: 'Scroll / Pinch',
@@ -981,6 +999,10 @@ const App = (() => {
     });
     mei.bus.addListener('selectNewNode', (node) => {
       onNodeSelected(node);
+    });
+    // Translate context menu each time it's about to show
+    mei.bus.addListener('showContextMenu', () => {
+      setTimeout(() => translateContextMenuDOM(), 10);
     });
   }
 
@@ -1307,6 +1329,59 @@ const App = (() => {
     input.select();
   }
 
+  // ===== Context Menu Translation =====
+  // Mind Elixir hardcodes English context menu strings. The menu is created once
+  // during init and toggled visible/hidden. We translate it on showContextMenu.
+  var CTX_MENU_MAP = {
+    'Add child': 'addChild',
+    'Add sibling': 'addSibling',
+    'Add parent': 'addParent',
+    'Remove node': 'deleteNode',
+    'Focus Mode': 'focusMode',
+    'Cancel Focus Mode': 'cancelFocus',
+    'Move up': 'moveUp',
+    'Move down': 'moveDown',
+    'Link': 'contextLink',
+    'Bidirectional Link': 'contextBidirectionalLink',
+    'Summary': 'contextSummary',
+    'Please click the target node': 'clickTargetNode',
+  };
+
+  function translateNode(el) {
+    if (LANG === 'en') return;
+    // Check if this element or its direct text needs translation
+    for (var i = 0; i < el.childNodes.length; i++) {
+      var node = el.childNodes[i];
+      if (node.nodeType === 3) { // Text node
+        var text = node.textContent.trim();
+        var key = CTX_MENU_MAP[text];
+        if (key) {
+          node.textContent = t(key);
+        }
+      }
+    }
+    // Also translate child elements
+    for (var i = 0; i < el.children.length; i++) {
+      translateNode(el.children[i]);
+    }
+  }
+
+  function translateContextMenuDOM() {
+    if (LANG === 'en') return;
+    // Mind Elixir creates context menu items as SPAN and LI elements.
+    // Search the entire document and translate English text to Chinese.
+    var allEls = document.querySelectorAll('#map span, #map li, #map div');
+    for (var i = 0; i < allEls.length; i++) {
+      var el = allEls[i];
+      if (el.children.length !== 0) continue; // only leaf elements
+      var text = el.textContent.trim();
+      var key = CTX_MENU_MAP[text];
+      if (key) {
+        el.textContent = t(key);
+      }
+    }
+  }
+
   // ===== Export =====
   function exportJSON() {
     if (!state.currentMapId) return;
@@ -1548,6 +1623,10 @@ const App = (() => {
 
     // CLI mode: auto-import from server
     autoImport();
+
+    // Translate Mind Elixir's English context menu
+    // The menu is created during init, translate it after everything settles
+    setTimeout(() => translateContextMenuDOM(), 500);
 
     // Init right panel events
     initPanelResize();
