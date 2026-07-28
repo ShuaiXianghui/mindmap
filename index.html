@@ -10,29 +10,55 @@
 <link rel="stylesheet" href="vendor/MindElixir.css">
 <style>
 :root {
-  --bg: #f5f5f7;
-  --surface: #ffffff;
-  --border: #e5e5e7;
+  --bg: #f2f2f7;
+  --surface: rgba(255,255,255,.82);
+  --surface-solid: #ffffff;
+  --border: rgba(0,0,0,.08);
   --text: #1d1d1f;
   --text-secondary: #86868b;
   --accent: #0071e3;
   --accent-hover: #0077ed;
-  --sidebar-width: 240px;
-  --toolbar-height: 48px;
-  --radius: 8px;
-  --shadow: 0 1px 3px rgba(0,0,0,.08);
+  --accent-soft: rgba(0,113,227,.10);
+  --danger: #ff3b30;
+  --sidebar-width: 260px;
+  --toolbar-height: 52px;
+  --radius-sm: 6px;
+  --radius-md: 10px;
+  --radius-lg: 16px;
+  --radius: var(--radius-md);
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --shadow: 0 1px 2px rgba(0,0,0,.04), 0 4px 16px rgba(0,0,0,.04);
+  --shadow-lg: 0 8px 40px rgba(0,0,0,.12);
   --transition: 0.2s ease;
+  --dot: rgba(0,0,0,.06);
+  --canvas-glow: rgba(0,113,227,.05);
+  --focus-ring: 0 0 0 3px rgba(0,113,227,.22);
+  --panel-width: 380px;
+  --toast-bg: rgba(29,29,31,.92);
+  --kbd-bg: rgba(0,0,0,.04);
 }
 
 [data-theme="dark"] {
-  --bg: #1c1c1e;
-  --surface: #2c2c2e;
-  --border: #3a3a3c;
+  --bg: #000000;
+  --surface: rgba(44,44,46,.78);
+  --surface-solid: #1c1c1e;
+  --border: rgba(255,255,255,.10);
   --text: #f5f5f7;
   --text-secondary: #98989d;
   --accent: #0a84ff;
   --accent-hover: #409cff;
-  --shadow: 0 1px 3px rgba(0,0,0,.3);
+  --accent-soft: rgba(10,132,255,.18);
+  --danger: #ff453a;
+  --shadow: 0 1px 2px rgba(0,0,0,.35), 0 4px 20px rgba(0,0,0,.35);
+  --shadow-lg: 0 12px 48px rgba(0,0,0,.55);
+  --dot: rgba(255,255,255,.07);
+  --canvas-glow: rgba(10,132,255,.08);
+  --focus-ring: 0 0 0 3px rgba(10,132,255,.35);
+  --toast-bg: rgba(44,44,46,.94);
+  --kbd-bg: rgba(255,255,255,.08);
 }
 
 * { margin: 0; padding: 0; box-sizing: border-box; }
@@ -46,17 +72,28 @@ body {
   display: flex;
   flex-direction: column;
   transition: background var(--transition), color var(--transition);
+  -webkit-font-smoothing: antialiased;
 }
+
+/* Focus rings */
+:focus { outline: none; }
+:focus-visible {
+  box-shadow: var(--focus-ring) !important;
+  border-color: var(--accent) !important;
+}
+button:focus-visible { outline: none; }
 
 /* Toolbar */
 .toolbar {
   height: var(--toolbar-height);
   background: var(--surface);
+  backdrop-filter: saturate(180%) blur(16px);
+  -webkit-backdrop-filter: saturate(180%) blur(16px);
   border-bottom: 1px solid var(--border);
   display: flex;
   align-items: center;
-  padding: 0 16px;
-  gap: 4px;
+  padding: 0 var(--space-3) 0 var(--space-4);
+  gap: 2px;
   z-index: 100;
   flex-shrink: 0;
   transition: background var(--transition), border-color var(--transition);
@@ -65,37 +102,69 @@ body {
 
 .toolbar .logo {
   font-weight: 700;
-  font-size: 15px;
-  margin-right: 16px;
+  font-size: 14px;
+  margin-right: var(--space-3);
   letter-spacing: -0.2px;
   -webkit-app-region: no-drag;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--text);
 }
+.toolbar .logo-mark {
+  width: 26px;
+  height: 26px;
+  border-radius: 7px;
+  background: linear-gradient(135deg, #0071e3, #5e5ce6 55%, #bf5af2);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: #fff;
+  flex-shrink: 0;
+  box-shadow: 0 2px 8px rgba(0,113,227,.28);
+}
+.toolbar .logo-mark svg { width: 15px; height: 15px; }
 
 .toolbar .sep {
   width: 1px;
-  height: 22px;
+  height: 20px;
   background: var(--border);
   margin: 0 8px;
-  transition: background var(--transition);
+  flex-shrink: 0;
 }
+
+.toolbar-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  -webkit-app-region: no-drag;
+}
+.toolbar-spacer { flex: 1; min-width: 8px; -webkit-app-region: drag; }
 
 .toolbar button, .tool-btn {
   -webkit-app-region: no-drag;
   display: inline-flex;
   align-items: center;
   gap: 5px;
-  height: 30px;
+  height: 32px;
   padding: 0 10px;
   border: none;
   background: transparent;
   color: var(--text);
   font-size: 13px;
-  border-radius: 6px;
+  border-radius: var(--radius-sm);
   cursor: pointer;
   white-space: nowrap;
-  transition: background var(--transition), color var(--transition);
+  transition: background var(--transition), color var(--transition), box-shadow var(--transition);
   font-family: inherit;
 }
+.toolbar button.icon-only { width: 32px; padding: 0; justify-content: center; }
+.toolbar button.primary-action {
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-weight: 500;
+}
+.toolbar button.primary-action:hover { background: var(--accent); color: #fff; }
 
 .toolbar button:hover, .tool-btn:hover {
   background: rgba(0,0,0,.06);
@@ -104,10 +173,52 @@ body {
 [data-theme="dark"] .tool-btn:hover {
   background: rgba(255,255,255,.08);
 }
+.toolbar button svg { width: 16px; height: 16px; flex-shrink: 0; }
 
-.toolbar button svg {
-  width: 16px;
-  height: 16px;
+.toolbar .btn-label { }
+@media (max-width: 1100px) {
+  .toolbar .btn-label { display: none; }
+  .toolbar button:not(.icon-only) { width: 32px; padding: 0; justify-content: center; }
+}
+
+/* Dropdowns */
+.dropdown {
+  position: relative;
+  -webkit-app-region: no-drag;
+}
+.dropdown-menu {
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 0;
+  min-width: 180px;
+  background: var(--surface-solid);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-lg);
+  padding: 6px;
+  z-index: 200;
+  animation: popIn .14s ease;
+}
+.dropdown-menu.align-right { left: auto; right: 0; }
+.dropdown-menu.hidden { display: none !important; }
+.dropdown-menu button {
+  width: 100%;
+  justify-content: flex-start;
+  height: 34px;
+  padding: 0 10px;
+  border-radius: var(--radius-sm);
+  font-size: 13px;
+  gap: 8px;
+}
+.dropdown-menu .menu-sep {
+  height: 1px;
+  background: var(--border);
+  margin: 4px 6px;
+}
+
+@keyframes popIn {
+  from { opacity: 0; transform: translateY(-4px) scale(.98); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
 }
 
 /* Main layout */
@@ -115,62 +226,92 @@ body {
   display: flex;
   flex: 1;
   overflow: hidden;
+  position: relative;
 }
 
 /* Sidebar */
 .sidebar {
   width: var(--sidebar-width);
-  background: var(--surface);
+  background: var(--surface-solid);
   border-right: 1px solid var(--border);
   display: flex;
   flex-direction: column;
   flex-shrink: 0;
-  transition: background var(--transition), border-color var(--transition);
+  transition: width .25s ease, margin .25s ease, opacity .2s ease, border-color var(--transition), background var(--transition);
+  overflow: hidden;
+  z-index: 50;
+}
+.sidebar.collapsed {
+  width: 0;
+  border-right: none;
+  opacity: 0;
+  pointer-events: none;
 }
 
 .sidebar-header {
-  padding: 14px 16px 10px;
-  font-size: 12px;
+  padding: 14px 14px 8px;
+  font-size: 11px;
   font-weight: 600;
   color: var(--text-secondary);
   text-transform: uppercase;
-  letter-spacing: 0.5px;
+  letter-spacing: 0.6px;
   display: flex;
   justify-content: space-between;
   align-items: center;
+  flex-shrink: 0;
 }
-
 .sidebar-header button {
   border: none;
-  background: transparent;
+  background: var(--accent-soft);
   cursor: pointer;
   color: var(--accent);
   font-size: 18px;
   line-height: 1;
-  padding: 2px 6px;
-  border-radius: 4px;
+  width: 28px;
+  height: 28px;
+  border-radius: var(--radius-sm);
   font-family: inherit;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition: background var(--transition), color var(--transition);
 }
-.sidebar-header button:hover { background: rgba(0,0,0,.06); }
-[data-theme="dark"] .sidebar-header button:hover { background: rgba(255,255,255,.08); }
+.sidebar-header button:hover { background: var(--accent); color: #fff; }
 
 .sidebar-search {
-  padding: 0 8px 8px;
+  padding: 0 12px 10px;
   flex-shrink: 0;
+  position: relative;
+}
+.sidebar-search::before {
+  content: '';
+  position: absolute;
+  left: 22px;
+  top: 50%;
+  transform: translateY(-60%);
+  width: 14px;
+  height: 14px;
+  opacity: .45;
+  background: no-repeat center / contain;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' fill='none' stroke='%2386868b' stroke-width='2' viewBox='0 0 24 24'%3E%3Ccircle cx='11' cy='11' r='8'/%3E%3Cline x1='21' y1='21' x2='16.65' y2='16.65'/%3E%3C/svg%3E");
+  pointer-events: none;
 }
 .sidebar-search input {
   width: 100%;
-  padding: 6px 10px;
+  padding: 8px 10px 8px 32px;
   border: 1px solid var(--border);
-  border-radius: 6px;
+  border-radius: var(--radius-md);
   font-size: 12px;
   font-family: inherit;
   background: var(--bg);
   color: var(--text);
   outline: none;
-  transition: border-color var(--transition);
+  transition: border-color var(--transition), box-shadow var(--transition);
 }
-.sidebar-search input:focus { border-color: var(--accent); }
+.sidebar-search input:focus {
+  border-color: var(--accent);
+  box-shadow: var(--focus-ring);
+}
 
 .map-list {
   flex: 1;
@@ -181,17 +322,27 @@ body {
 .map-item {
   display: flex;
   align-items: center;
-  padding: 8px 10px;
-  border-radius: 6px;
+  padding: 9px 10px;
+  border-radius: var(--radius-md);
   cursor: pointer;
   font-size: 13px;
-  gap: 8px;
-  transition: background var(--transition);
+  gap: 10px;
+  transition: background var(--transition), transform .12s ease;
   position: relative;
   margin-bottom: 2px;
 }
 .map-item.hidden-filter { display: none; }
-
+.map-item::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 10px;
+  bottom: 10px;
+  width: 3px;
+  border-radius: 2px;
+  background: transparent;
+  transition: background var(--transition);
+}
 .map-item-body {
   flex: 1;
   min-width: 0;
@@ -204,34 +355,32 @@ body {
   color: var(--text-secondary);
   line-height: 1.2;
 }
-
 .map-item:hover { background: rgba(0,0,0,.04); }
-[data-theme="dark"] .map-item:hover { background: rgba(255,255,255,.04); }
-
+[data-theme="dark"] .map-item:hover { background: rgba(255,255,255,.05); }
 .map-item.active {
-  background: rgba(0,113,227,.08);
+  background: var(--accent-soft);
   color: var(--accent);
 }
-[data-theme="dark"] .map-item.active {
-  background: rgba(10,132,255,.15);
-}
+.map-item.active::before { background: var(--accent); }
+.map-item.active .map-time { color: inherit; opacity: .7; }
 
-.map-item .map-icon {
-  font-size: 16px;
+.map-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
   flex-shrink: 0;
+  box-shadow: 0 0 0 2px rgba(0,0,0,.04);
 }
-
 .map-item .map-name {
-  flex: 1;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+  font-weight: 500;
 }
-
 .map-name-input {
   flex: 1;
   border: 1px solid var(--accent);
-  border-radius: 4px;
+  border-radius: var(--radius-sm);
   padding: 2px 6px;
   font-size: 13px;
   font-family: inherit;
@@ -239,120 +388,247 @@ body {
   color: var(--text);
   outline: none;
   min-width: 0;
+  box-shadow: var(--focus-ring);
 }
-
 .map-item .map-delete {
   opacity: 0;
   border: none;
   background: none;
   cursor: pointer;
-  font-size: 14px;
+  font-size: 16px;
   color: var(--text-secondary);
-  padding: 2px 4px;
-  border-radius: 4px;
+  padding: 2px 6px;
+  border-radius: var(--radius-sm);
   font-family: inherit;
-  transition: opacity var(--transition), color var(--transition);
+  transition: opacity var(--transition), color var(--transition), background var(--transition);
+  line-height: 1;
 }
 .map-item:hover .map-delete { opacity: 1; }
-.map-item .map-delete:hover { color: #ff3b30; }
+.map-item .map-delete:hover { color: var(--danger); background: rgba(255,59,48,.1); }
+
+.sidebar-footer {
+  padding: 8px 10px 12px;
+  flex-shrink: 0;
+  border-top: 1px solid var(--border);
+}
+.btn-new-map {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 10px;
+  border: 1.5px dashed var(--border);
+  border-radius: var(--radius-md);
+  background: transparent;
+  color: var(--text-secondary);
+  font-size: 13px;
+  font-family: inherit;
+  cursor: pointer;
+  transition: border-color var(--transition), color var(--transition), background var(--transition);
+}
+.btn-new-map:hover {
+  border-color: var(--accent);
+  color: var(--accent);
+  background: var(--accent-soft);
+}
+
+.sidebar-rail {
+  display: none;
+  width: 36px;
+  flex-shrink: 0;
+  border-right: 1px solid var(--border);
+  background: var(--surface-solid);
+  align-items: flex-start;
+  justify-content: center;
+  padding-top: 10px;
+  z-index: 51;
+}
+body.sidebar-collapsed .sidebar-rail { display: flex; }
+.sidebar-rail button {
+  width: 28px;
+  height: 28px;
+  border: none;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--text-secondary);
+  cursor: pointer;
+  font-size: 14px;
+  font-family: inherit;
+}
+.sidebar-rail button:hover { background: rgba(0,0,0,.06); color: var(--accent); }
+[data-theme="dark"] .sidebar-rail button:hover { background: rgba(255,255,255,.08); }
+
+.sidebar-backdrop {
+  display: none;
+  position: absolute;
+  inset: 0;
+  background: rgba(0,0,0,.28);
+  backdrop-filter: blur(2px);
+  z-index: 40;
+}
+.sidebar-backdrop.visible { display: block; }
 
 /* Map area */
 .map-container {
   flex: 1;
   position: relative;
   overflow: hidden;
-  background: var(--bg);
+  background-color: var(--bg);
+  background-image:
+    radial-gradient(ellipse 70% 50% at 50% 42%, var(--canvas-glow), transparent 70%),
+    radial-gradient(var(--dot) 1px, transparent 1px);
+  background-size: auto, 22px 22px;
   transition: background var(--transition);
 }
-
-.map-container .map-elixir-container {
-  width: 100%;
-  height: 100%;
-}
+.map-container .map-elixir-container,
+#map { width: 100%; height: 100%; }
 
 /* Empty state */
 .empty-state {
+  position: absolute;
+  inset: 0;
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  height: 100%;
   color: var(--text-secondary);
-  gap: 12px;
+  gap: 10px;
+  z-index: 5;
+  padding: 24px;
+  text-align: center;
+  pointer-events: none;
 }
-
-.empty-state .empty-icon { font-size: 48px; }
-.empty-state .empty-text { font-size: 15px; }
+.empty-state.hidden { display: none !important; }
+.empty-state .empty-icon {
+  width: 72px;
+  height: 72px;
+  border-radius: 20px;
+  background: var(--surface-solid);
+  border: 1px solid var(--border);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: var(--shadow);
+  margin-bottom: 4px;
+}
+.empty-state .empty-icon svg { width: 32px; height: 32px; color: var(--accent); opacity: .9; }
+.empty-state .empty-title { font-size: 17px; font-weight: 600; color: var(--text); }
+.empty-state .empty-text { font-size: 13px; max-width: 280px; line-height: 1.5; }
+.empty-state .empty-actions {
+  display: flex;
+  gap: 8px;
+  margin-top: 10px;
+  pointer-events: auto;
+  flex-wrap: wrap;
+  justify-content: center;
+}
 .empty-state button {
-  margin-top: 8px;
-  padding: 8px 20px;
+  padding: 8px 16px;
   background: var(--accent);
   color: #fff;
   border: none;
-  border-radius: 6px;
-  font-size: 14px;
+  border-radius: var(--radius-md);
+  font-size: 13px;
   cursor: pointer;
   font-family: inherit;
+  font-weight: 500;
+  transition: background var(--transition), transform .12s ease;
 }
 .empty-state button:hover { background: var(--accent-hover); }
+.empty-state button.secondary {
+  background: var(--surface-solid);
+  color: var(--text);
+  border: 1px solid var(--border);
+}
+.empty-state button.secondary:hover { background: var(--bg); }
 
-/* Modal */
-.modal-overlay {
+/* Modal / overlays */
+.modal-overlay, .paste-modal-overlay {
   position: fixed;
   inset: 0;
-  background: rgba(0,0,0,.4);
+  background: rgba(0,0,0,.32);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
   display: flex;
   align-items: center;
   justify-content: center;
   z-index: 1000;
   animation: fadeIn 0.15s ease;
 }
+.paste-modal-overlay.hidden { display: none !important; }
 
-.modal {
-  background: var(--surface);
-  border-radius: 12px;
-  padding: 24px;
+.modal, .paste-modal {
+  background: var(--surface-solid);
+  border-radius: var(--radius-lg);
+  padding: 22px;
   width: 400px;
-  max-width: 90vw;
-  box-shadow: 0 20px 60px rgba(0,0,0,.2);
+  max-width: 92vw;
+  box-shadow: var(--shadow-lg);
+  border: 1px solid var(--border);
   transition: background var(--transition);
+  animation: popIn .16s ease;
 }
-
-.modal h3 {
+.paste-modal {
+  width: 520px;
+  max-height: 80vh;
+  display: flex;
+  flex-direction: column;
+}
+.modal h3, .paste-modal h3 {
   font-size: 16px;
-  margin-bottom: 16px;
+  margin-bottom: 8px;
   font-weight: 600;
 }
-
+.paste-modal .hint {
+  font-size: 12px;
+  color: var(--text-secondary);
+  margin-bottom: 12px;
+  line-height: 1.5;
+}
 .modal input {
   width: 100%;
-  padding: 8px 12px;
+  padding: 9px 12px;
   border: 1px solid var(--border);
-  border-radius: 6px;
+  border-radius: var(--radius-md);
   font-size: 14px;
   background: var(--bg);
   color: var(--text);
   font-family: inherit;
   outline: none;
-  transition: border-color var(--transition);
 }
-.modal input:focus { border-color: var(--accent); }
-
+.modal input:focus, .paste-modal textarea:focus {
+  border-color: var(--accent);
+  box-shadow: var(--focus-ring);
+}
+.paste-modal textarea {
+  flex: 1;
+  min-height: 220px;
+  padding: 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  font-size: 13px;
+  font-family: "SF Mono", "Fira Code", Menlo, monospace;
+  background: var(--bg);
+  color: var(--text);
+  resize: vertical;
+  outline: none;
+  line-height: 1.55;
+}
 .modal-actions {
   display: flex;
   justify-content: flex-end;
   gap: 8px;
   margin-top: 16px;
 }
-
 .modal-actions button {
-  padding: 6px 16px;
-  border-radius: 6px;
+  padding: 7px 16px;
+  border-radius: var(--radius-md);
   font-size: 13px;
   cursor: pointer;
   font-family: inherit;
   border: 1px solid var(--border);
-  background: var(--surface);
+  background: var(--surface-solid);
   color: var(--text);
   transition: background var(--transition);
 }
@@ -370,80 +646,105 @@ body {
   top: 50%;
   left: 50%;
   transform: translate(-50%, -50%);
-  background: var(--surface);
+  background: var(--surface-solid);
   border: 1px solid var(--border);
-  border-radius: 12px;
-  padding: 24px;
+  border-radius: var(--radius-lg);
+  padding: 22px 24px;
   z-index: 1000;
-  box-shadow: 0 20px 60px rgba(0,0,0,.2);
-  min-width: 340px;
-  transition: background var(--transition);
+  box-shadow: var(--shadow-lg);
+  min-width: 360px;
+  max-width: 92vw;
+  animation: popIn .16s ease;
 }
-
+.shortcuts-panel.hidden { display: none !important; }
 .shortcuts-panel h3 {
-  font-size: 16px;
-  margin-bottom: 16px;
+  font-size: 15px;
+  margin-bottom: 14px;
   font-weight: 600;
 }
-
 .shortcuts-panel .shortcut-row {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  padding: 6px 0;
+  padding: 7px 0;
   font-size: 13px;
+  border-bottom: 1px solid var(--border);
 }
-
+.shortcuts-panel .shortcut-row:last-child { border-bottom: none; }
 .shortcuts-panel .shortcut-key {
-  background: var(--bg);
-  padding: 2px 8px;
-  border-radius: 4px;
+  background: var(--kbd-bg);
+  padding: 3px 9px;
+  border-radius: 6px;
   font-size: 12px;
   font-family: "SF Mono", "Fira Code", monospace;
   border: 1px solid var(--border);
+  color: var(--text-secondary);
+  min-width: 28px;
+  text-align: center;
 }
 
-/* Toast */
-.toast {
+/* Toast stack */
+#toast-stack {
   position: fixed;
   bottom: 24px;
   left: 50%;
   transform: translateX(-50%);
-  background: #1d1d1f;
-  color: #fff;
-  padding: 8px 16px;
-  border-radius: 20px;
-  font-size: 13px;
   z-index: 2000;
-  animation: toastIn 0.3s ease, toastOut 0.3s ease 1.7s forwards;
+  display: flex;
+  flex-direction: column-reverse;
+  gap: 8px;
   pointer-events: none;
+  align-items: center;
 }
+.toast {
+  background: var(--toast-bg);
+  color: #fff;
+  padding: 10px 16px;
+  border-radius: 999px;
+  font-size: 13px;
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  box-shadow: var(--shadow);
+  border: 1px solid rgba(255,255,255,.08);
+  animation: toastIn 0.28s ease, toastOut 0.28s ease 1.75s forwards;
+  max-width: min(90vw, 420px);
+  text-align: center;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.toast.toast-ok::before,
+.toast.toast-warn::before,
+.toast.toast-err::before {
+  content: '';
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+.toast.toast-ok::before { background: #30d158; }
+.toast.toast-warn::before { background: #ffd60a; }
+.toast.toast-err::before { background: #ff453a; }
 
 @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
-@keyframes toastIn { from { opacity: 0; transform: translateX(-50%) translateY(10px); } to { opacity: 1; transform: translateX(-50%) translateY(0); } }
+@keyframes toastIn { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }
 @keyframes toastOut { from { opacity: 1; } to { opacity: 0; } }
 
-/* Hidden */
 .hidden { display: none !important; }
 
-/* Scrollbar */
-::-webkit-scrollbar { width: 5px; }
+::-webkit-scrollbar { width: 6px; height: 6px; }
 ::-webkit-scrollbar-track { background: transparent; }
 ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 10px; }
+::-webkit-scrollbar-thumb:hover { background: var(--text-secondary); }
 
-/* File input hidden */
 #import-input { display: none; }
 
 /* Right Panel */
-:root {
-  --panel-width: 380px;
-}
-
 .right-panel {
   width: var(--panel-width);
   min-width: 280px;
   max-width: 60vw;
-  background: var(--surface);
+  background: var(--surface-solid);
   border-left: 1px solid var(--border);
   display: flex;
   flex-direction: column;
@@ -452,13 +753,11 @@ body {
   transition: background var(--transition), border-color var(--transition), width 0.25s ease, min-width 0.25s ease, border 0.25s ease;
   overflow: hidden;
 }
-
 .right-panel.collapsed {
   width: 0;
   min-width: 0;
   border-left: none;
 }
-
 .panel-resize-handle {
   position: absolute;
   left: -3px;
@@ -472,117 +771,104 @@ body {
 .panel-resize-handle:hover,
 .panel-resize-handle.dragging {
   background: var(--accent);
-  opacity: 0.3;
+  opacity: 0.35;
 }
-
 .panel-header {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 6px 10px;
+  padding: 8px 10px;
   border-bottom: 1px solid var(--border);
   flex-shrink: 0;
-  min-height: 37px;
-  transition: border-color var(--transition);
+  min-height: 44px;
 }
-
 .panel-tabs {
   display: flex;
   gap: 2px;
+  background: var(--bg);
+  padding: 3px;
+  border-radius: 9px;
 }
-
 .panel-tab {
-  padding: 4px 10px;
+  padding: 5px 12px;
   border: none;
   background: transparent;
   color: var(--text-secondary);
   font-size: 12px;
-  border-radius: 5px;
+  border-radius: 7px;
   cursor: pointer;
   font-family: inherit;
   transition: all 0.15s;
+  font-weight: 500;
 }
-.panel-tab:hover { background: rgba(0,0,0,.06); color: var(--text); }
-[data-theme="dark"] .panel-tab:hover { background: rgba(255,255,255,.08); }
+.panel-tab:hover { color: var(--text); }
 .panel-tab.active {
-  background: var(--accent);
-  color: #fff;
+  background: var(--surface-solid);
+  color: var(--text);
+  box-shadow: 0 1px 3px rgba(0,0,0,.08);
 }
-.panel-tab.active:hover {
-  background: var(--accent-hover);
-  color: #fff;
-}
-
 .panel-close {
   border: none;
   background: none;
   cursor: pointer;
   font-size: 18px;
   color: var(--text-secondary);
-  padding: 2px 6px;
-  border-radius: 4px;
+  padding: 2px 8px;
+  border-radius: var(--radius-sm);
   line-height: 1;
   font-family: inherit;
 }
 .panel-close:hover { background: rgba(0,0,0,.06); color: var(--text); }
 [data-theme="dark"] .panel-close:hover { background: rgba(255,255,255,.08); }
-
 .panel-body {
   flex: 1;
   overflow: hidden;
   display: flex;
   flex-direction: column;
 }
-
 .panel-content {
   flex: 1;
   display: flex;
   flex-direction: column;
   overflow: hidden;
 }
-
-/* Link Tab */
 .panel-link-input-row {
   display: flex;
   gap: 6px;
-  padding: 8px 10px;
+  padding: 10px;
   border-bottom: 1px solid var(--border);
   flex-shrink: 0;
-  transition: border-color var(--transition);
 }
 .panel-link-input-row input {
   flex: 1;
-  padding: 5px 8px;
+  padding: 7px 10px;
   border: 1px solid var(--border);
-  border-radius: 5px;
+  border-radius: var(--radius-sm);
   font-size: 12px;
   background: var(--bg);
   color: var(--text);
   font-family: inherit;
   outline: none;
-  transition: border-color var(--transition);
 }
-.panel-link-input-row input:focus { border-color: var(--accent); }
+.panel-link-input-row input:focus { border-color: var(--accent); box-shadow: var(--focus-ring); }
 .panel-link-input-row button {
-  padding: 5px 10px;
+  padding: 6px 12px;
   border: 1px solid var(--accent);
-  border-radius: 5px;
+  border-radius: var(--radius-sm);
   background: var(--accent);
   color: #fff;
   font-size: 12px;
   cursor: pointer;
   font-family: inherit;
   white-space: nowrap;
-  transition: background 0.15s;
 }
 .panel-link-input-row button:hover { background: var(--accent-hover); }
 .panel-link-input-row .open-external {
-  background: var(--surface);
+  background: var(--surface-solid);
   color: var(--text);
   border-color: var(--border);
 }
 .panel-link-input-row .open-external:hover { background: var(--bg); }
-
 .panel-iframe-wrapper {
   flex: 1;
   position: relative;
@@ -594,46 +880,46 @@ body {
   height: 100%;
   border: none;
 }
-
 .panel-empty {
   flex: 1;
   display: flex;
+  flex-direction: column;
   align-items: center;
   justify-content: center;
   color: var(--text-secondary);
   font-size: 13px;
-  padding: 20px;
+  padding: 24px;
   text-align: center;
-  line-height: 1.5;
+  line-height: 1.55;
+  gap: 8px;
+  white-space: pre-line;
 }
-
-/* Note Tab */
 #node-note-input {
   flex: 1;
-  padding: 12px;
+  padding: 14px;
   border: none;
+  border-top: 1px solid transparent;
   background: var(--bg);
   color: var(--text);
-  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+  font-family: inherit;
   font-size: 13px;
   line-height: 1.7;
   resize: none;
   outline: none;
-  transition: background var(--transition), color var(--transition);
 }
 
-/* Panel toggle button (floating on right edge when panel collapsed) */
+/* Panel toggle */
 .panel-toggle-hint {
   position: absolute;
   right: 0;
   top: 50%;
   transform: translateY(-50%);
-  width: 24px;
-  height: 56px;
+  width: 22px;
+  height: 52px;
   border: 1px solid var(--border);
   border-right: none;
-  border-radius: 6px 0 0 6px;
-  background: var(--surface);
+  border-radius: 8px 0 0 8px;
+  background: var(--surface-solid);
   color: var(--text-secondary);
   cursor: pointer;
   font-size: 11px;
@@ -642,30 +928,57 @@ body {
   justify-content: center;
   z-index: 89;
   opacity: 0;
-  transition: opacity 0.2s, background var(--transition), border-color var(--transition);
+  transition: opacity 0.2s, background var(--transition), color var(--transition);
   font-family: inherit;
+  box-shadow: var(--shadow);
 }
 .map-container:hover .panel-toggle-hint,
 .panel-toggle-hint.visible { opacity: 1; }
 .panel-toggle-hint:hover { background: var(--bg); color: var(--accent); }
 
+/* Sidebar toggle on canvas edge */
+.sidebar-toggle-hint {
+  position: absolute;
+  left: 0;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 22px;
+  height: 52px;
+  border: 1px solid var(--border);
+  border-left: none;
+  border-radius: 0 8px 8px 0;
+  background: var(--surface-solid);
+  color: var(--text-secondary);
+  cursor: pointer;
+  font-size: 11px;
+  display: none;
+  align-items: center;
+  justify-content: center;
+  z-index: 89;
+  font-family: inherit;
+  box-shadow: var(--shadow);
+}
+body.sidebar-collapsed .sidebar-toggle-hint { display: flex; }
+.sidebar-toggle-hint:hover { color: var(--accent); }
+
 /* Node search bar */
 .node-search-bar {
   position: absolute;
-  top: 12px;
+  top: 14px;
   left: 50%;
   transform: translateX(-50%);
   z-index: 90;
   display: flex;
   align-items: center;
   gap: 6px;
-  padding: 6px 10px;
-  background: var(--surface);
+  padding: 7px 12px;
+  background: var(--surface-solid);
   border: 1px solid var(--border);
-  border-radius: 10px;
-  box-shadow: var(--shadow);
-  min-width: 280px;
-  max-width: 90%;
+  border-radius: 12px;
+  box-shadow: var(--shadow-lg);
+  min-width: 300px;
+  max-width: 92%;
+  animation: popIn .14s ease;
 }
 .node-search-bar.hidden { display: none !important; }
 .node-search-bar input {
@@ -684,6 +997,7 @@ body {
   white-space: nowrap;
   min-width: 36px;
   text-align: center;
+  font-variant-numeric: tabular-nums;
 }
 .node-search-bar button {
   border: none;
@@ -691,8 +1005,8 @@ body {
   color: var(--text-secondary);
   cursor: pointer;
   font-size: 14px;
-  padding: 2px 6px;
-  border-radius: 4px;
+  padding: 3px 7px;
+  border-radius: 6px;
   font-family: inherit;
   line-height: 1;
 }
@@ -704,72 +1018,55 @@ body {
   position: fixed;
   inset: 0;
   z-index: 3000;
-  background: rgba(0,113,227,.12);
+  background: rgba(0,113,227,.10);
   border: 3px dashed var(--accent);
   display: flex;
   align-items: center;
   justify-content: center;
   pointer-events: none;
+  backdrop-filter: blur(2px);
 }
 .drop-overlay.hidden { display: none !important; }
-.drop-overlay span {
-  background: var(--surface);
+.drop-overlay .drop-card {
+  background: var(--surface-solid);
   color: var(--text);
-  padding: 12px 20px;
-  border-radius: 10px;
+  padding: 28px 36px;
+  border-radius: var(--radius-lg);
   font-size: 14px;
-  box-shadow: var(--shadow);
-}
-
-/* Paste markdown modal */
-.paste-modal-overlay {
-  position: fixed;
-  inset: 0;
-  background: rgba(0,0,0,.4);
-  z-index: 1000;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  animation: fadeIn 0.15s ease;
-}
-.paste-modal-overlay.hidden { display: none !important; }
-.paste-modal {
-  background: var(--surface);
-  border-radius: 12px;
-  padding: 20px;
-  width: 520px;
-  max-width: 92vw;
-  max-height: 80vh;
-  display: flex;
-  flex-direction: column;
-  box-shadow: 0 20px 60px rgba(0,0,0,.2);
-}
-.paste-modal h3 {
-  font-size: 16px;
-  margin-bottom: 8px;
-  font-weight: 600;
-}
-.paste-modal .hint {
-  font-size: 12px;
-  color: var(--text-secondary);
-  margin-bottom: 10px;
-  line-height: 1.5;
-}
-.paste-modal textarea {
-  flex: 1;
-  min-height: 220px;
-  padding: 10px 12px;
+  box-shadow: var(--shadow-lg);
+  text-align: center;
   border: 1px solid var(--border);
-  border-radius: 8px;
-  font-size: 13px;
-  font-family: "SF Mono", "Fira Code", Menlo, monospace;
-  background: var(--bg);
-  color: var(--text);
-  resize: vertical;
-  outline: none;
-  line-height: 1.5;
 }
-.paste-modal textarea:focus { border-color: var(--accent); }
+.drop-overlay .drop-card strong { display: block; font-size: 16px; margin-bottom: 6px; }
+.drop-overlay .drop-card span { color: var(--text-secondary); font-size: 12px; }
+
+/* Mobile */
+@media (max-width: 768px) {
+  .toolbar { padding: 0 8px; }
+  .toolbar .logo span[data-i18n] { display: none; }
+  .toolbar .sep { margin: 0 4px; }
+  .sidebar {
+    position: absolute;
+    left: 0; top: 0; bottom: 0;
+    z-index: 60;
+    width: min(86vw, 300px);
+    box-shadow: var(--shadow-lg);
+  }
+  .sidebar.collapsed {
+    width: min(86vw, 300px);
+    transform: translateX(-105%);
+    opacity: 1;
+    pointer-events: none;
+    margin: 0;
+  }
+  .sidebar:not(.collapsed) {
+    transform: translateX(0);
+    pointer-events: auto;
+  }
+  body.sidebar-collapsed .sidebar-rail { display: none; }
+  .right-panel { max-width: 100vw; }
+  .shortcuts-panel { min-width: 0; width: 92vw; }
+}
 </style>
 
 <script>
@@ -779,16 +1076,23 @@ const I18N = {
     title: '思维导图',
     save: '保存',
     saveTitle: '保存 (Ctrl+S)',
+    export: '导出',
+    exportMenuTitle: '导出',
     exportPng: '导出图片',
     exportPngTitle: '导出为图片',
     exportJson: '导出JSON',
     exportJsonTitle: '导出为 JSON 文件',
     import: '导入',
-    importTitle: '从 JSON 文件导入',
+    importTitle: '导入 JSON / Markdown',
     themeTitle: '切换主题',
     shortcuts: '快捷键',
+    moreTitle: '更多',
+    toggleSidebar: '展开/收起列表',
     mapList: '导图列表',
     newMap: '新建导图',
+    emptyTitle: '开始一张思维导图',
+    emptyText: '新建空白导图，或粘贴 AI 大纲一键成图。',
+    dropImportHint: '.json · .md · .txt',
     rename: '双击重命名',
     delete: '删除',
     addChild: '添加子节点',
@@ -883,16 +1187,23 @@ const I18N = {
     title: 'Mind Map',
     save: 'Save',
     saveTitle: 'Save (Ctrl+S)',
+    export: 'Export',
+    exportMenuTitle: 'Export',
     exportPng: 'Export PNG',
     exportPngTitle: 'Export as image',
     exportJson: 'Export JSON',
     exportJsonTitle: 'Export as JSON file',
     import: 'Import',
-    importTitle: 'Import from JSON file',
+    importTitle: 'Import JSON / Markdown',
     themeTitle: 'Toggle theme',
     shortcuts: 'Shortcuts',
+    moreTitle: 'More',
+    toggleSidebar: 'Toggle sidebar',
     mapList: 'Map List',
     newMap: 'New map',
+    emptyTitle: 'Start a mind map',
+    emptyText: 'Create a blank map or paste an AI outline to begin.',
+    dropImportHint: '.json · .md · .txt',
     rename: 'Double-click to rename',
     delete: 'Delete',
     addChild: 'Add child',
@@ -1035,73 +1346,131 @@ function applyI18n() {
 
 <!-- Toolbar -->
 <div class="toolbar">
-  <span class="logo">🧠 <span data-i18n="title">Mind Map</span></span>
+  <button class="icon-only" id="btn-sidebar-toggle" onclick="App.toggleSidebar()" data-i18n-title="toggleSidebar" title="Toggle sidebar">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16"/></svg>
+  </button>
+  <span class="logo">
+    <span class="logo-mark" aria-hidden="true">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><circle cx="5" cy="7" r="2"/><circle cx="19" cy="7" r="2"/><circle cx="5" cy="17" r="2"/><circle cx="19" cy="17" r="2"/><path d="M9.5 10.5L7 8.5M14.5 10.5L17 8.5M9.5 13.5L7 15.5M14.5 13.5L17 15.5"/></svg>
+    </span>
+    <span data-i18n="title">Mind Map</span>
+  </span>
   <div class="sep"></div>
-  <button onclick="App.saveCurrentMap()" data-i18n-title="saveTitle">
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><polyline points="17 21 17 13 7 13 7 21"/><polyline points="7 3 7 8 15 8"/></svg>
-    <span data-i18n="save">Save</span>
-  </button>
-  <button onclick="App.exportPNG()" data-i18n-title="exportPngTitle">
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="2" ry="2"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/></svg>
-    <span data-i18n="exportPng">Export PNG</span>
-  </button>
-  <button onclick="App.exportJSON()" data-i18n-title="exportJsonTitle">
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
-    <span data-i18n="exportJson">Export JSON</span>
-  </button>
-  <button onclick="document.getElementById('import-input').click()" data-i18n-title="importTitle">
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
-    <span data-i18n="import">Import</span>
-  </button>
-  <button onclick="App.openPasteMd()" data-i18n-title="pasteMdTitle">
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/><polyline points="10 9 9 9 8 9"/></svg>
-    <span data-i18n="pasteMd">Paste outline</span>
-  </button>
-  <button onclick="App.shareMap()" data-i18n-title="shareTitle">
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.59" y1="13.51" x2="15.42" y2="17.49"/><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"/></svg>
-    <span data-i18n="share">Share</span>
-  </button>
-  <div class="sep"></div>
-  <button onclick="App.toggleNodeSearch()" data-i18n-title="searchNodes">
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
-  </button>
-  <button onclick="App.copySelectionAsMarkdown()" data-i18n-title="copyMdTitle">
-    <span data-i18n="copyMd">Copy MD</span>
-  </button>
-  <button onclick="App.copySelectionAsJSON()" data-i18n-title="copyJsonTitle">
-    <span data-i18n="copyJson">Copy JSON</span>
-  </button>
-  <div class="sep"></div>
-  <button onclick="App.toggleTheme()" id="theme-btn" data-i18n-title="themeTitle">
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/></svg>
-  </button>
-  <button onclick="setLang(LANG==='zh'?'en':'zh')" title="English/中文" style="font-size:13px;width:auto;padding:0 8px;">
-    <span data-i18n="lang">EN</span>
-  </button>
-  <button onclick="App.toggleShortcuts()" data-i18n-title="shortcuts">
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
-  </button>
+
+  <div class="toolbar-group">
+    <button class="primary-action" onclick="App.saveCurrentMap()" data-i18n-title="saveTitle">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><polyline points="17 21 17 13 7 13 7 21"/><polyline points="7 3 7 8 15 8"/></svg>
+      <span class="btn-label" data-i18n="save">Save</span>
+    </button>
+    <button onclick="document.getElementById('import-input').click()" data-i18n-title="importTitle">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+      <span class="btn-label" data-i18n="import">Import</span>
+    </button>
+    <div class="dropdown" id="export-dropdown">
+      <button onclick="App.toggleExportMenu(event)" data-i18n-title="exportMenuTitle" title="Export">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+        <span class="btn-label" data-i18n="export">Export</span>
+      </button>
+      <div class="dropdown-menu hidden" id="export-menu">
+        <button onclick="App.exportPNG(); App.closeMenus();">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="width:16px;height:16px"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/></svg>
+          <span data-i18n="exportPng">Export PNG</span>
+        </button>
+        <button onclick="App.exportJSON(); App.closeMenus();">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="width:16px;height:16px"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
+          <span data-i18n="exportJson">Export JSON</span>
+        </button>
+      </div>
+    </div>
+    <button class="icon-only" onclick="App.toggleNodeSearch()" data-i18n-title="searchNodes">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+    </button>
+  </div>
+
+  <div class="toolbar-spacer"></div>
+
+  <div class="toolbar-group">
+    <div class="dropdown" id="more-dropdown">
+      <button class="icon-only" onclick="App.toggleMoreMenu(event)" data-i18n-title="moreTitle" title="More">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/><circle cx="5" cy="12" r="1"/></svg>
+      </button>
+      <div class="dropdown-menu align-right hidden" id="more-menu">
+        <button onclick="App.openPasteMd(); App.closeMenus();">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="width:16px;height:16px"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>
+          <span data-i18n="pasteMd">Paste outline</span>
+        </button>
+        <button onclick="App.shareMap(); App.closeMenus();">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="width:16px;height:16px"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.59" y1="13.51" x2="15.42" y2="17.49"/><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"/></svg>
+          <span data-i18n="share">Share</span>
+        </button>
+        <div class="menu-sep"></div>
+        <button onclick="App.copySelectionAsMarkdown(); App.closeMenus();">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="width:16px;height:16px"><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><rect x="8" y="2" width="8" height="4" rx="1"/></svg>
+          <span data-i18n="copyMd">Copy MD</span>
+        </button>
+        <button onclick="App.copySelectionAsJSON(); App.closeMenus();">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="width:16px;height:16px"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg>
+          <span data-i18n="copyJson">Copy JSON</span>
+        </button>
+        <div class="menu-sep"></div>
+        <button onclick="setLang(LANG==='zh'?'en':'zh'); App.closeMenus();">
+          <span data-i18n="lang">EN</span>
+        </button>
+      </div>
+    </div>
+    <button class="icon-only" onclick="App.toggleTheme()" id="theme-btn" data-i18n-title="themeTitle">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/></svg>
+    </button>
+    <button class="icon-only" onclick="App.toggleShortcuts()" data-i18n-title="shortcuts">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+    </button>
+  </div>
 </div>
 
 <!-- Main -->
 <div class="main">
-  <aside class="sidebar">
+  <div class="sidebar-backdrop" id="sidebar-backdrop" onclick="App.toggleSidebar()"></div>
+  <aside class="sidebar" id="sidebar">
     <div class="sidebar-header">
       <span data-i18n="mapList">Map List</span>
-      <button onclick="App.createMap()" data-i18n-title="newMap">+</button>
+      <button onclick="App.createMap()" data-i18n-title="newMap" title="New">+</button>
     </div>
     <div class="sidebar-search">
       <input type="search" id="map-list-search" data-i18n-placeholder="searchMaps" placeholder="Search maps…" autocomplete="off">
     </div>
     <div class="map-list" id="map-list"></div>
+    <div class="sidebar-footer">
+      <button class="btn-new-map" onclick="App.createMap()">
+        <span>+</span>
+        <span data-i18n="newMap">New map</span>
+      </button>
+      <button class="btn-new-map" style="margin-top:6px;border-style:solid;" onclick="App.openPasteMd()">
+        <span data-i18n="pasteMd">Paste outline</span>
+      </button>
+    </div>
   </aside>
+  <div class="sidebar-rail" id="sidebar-rail">
+    <button onclick="App.toggleSidebar()" data-i18n-title="toggleSidebar" title="Open sidebar">☰</button>
+  </div>
   <div class="map-container" id="map-container">
+    <button class="sidebar-toggle-hint" onclick="App.toggleSidebar()" data-i18n-title="toggleSidebar">▶</button>
     <div class="node-search-bar hidden" id="node-search-bar">
       <input type="search" id="node-search-input" data-i18n-placeholder="searchNodesPlaceholder" placeholder="Search nodes…" autocomplete="off">
       <span class="ns-count" id="node-search-count">0/0</span>
       <button type="button" id="node-search-prev" title="Prev">↑</button>
       <button type="button" id="node-search-next" title="Next">↓</button>
       <button type="button" id="node-search-close" title="Close">×</button>
+    </div>
+    <div class="empty-state hidden" id="canvas-empty">
+      <div class="empty-icon">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="12" cy="12" r="3"/><circle cx="5" cy="7" r="2"/><circle cx="19" cy="7" r="2"/><circle cx="5" cy="17" r="2"/><circle cx="19" cy="17" r="2"/><path d="M9.5 10.5L7 8.5M14.5 10.5L17 8.5M9.5 13.5L7 15.5M14.5 13.5L17 15.5"/></svg>
+      </div>
+      <div class="empty-title" data-i18n="emptyTitle">Start a mind map</div>
+      <div class="empty-text" data-i18n="emptyText">Create a blank map or paste an AI outline to begin.</div>
+      <div class="empty-actions">
+        <button onclick="App.createMap()" data-i18n="newMap">New map</button>
+        <button class="secondary" onclick="App.openPasteMd()" data-i18n="pasteMd">Paste outline</button>
+      </div>
     </div>
     <div id="map" style="width:100%;height:100%"></div>
     <button class="panel-toggle-hint" id="panel-toggle-hint" onclick="App.toggleRightPanel()" data-i18n-title="openPanel">◀</button>
@@ -1125,7 +1494,6 @@ function applyI18n() {
           <button id="node-link-open-btn" class="open-external" data-i18n="openExternal" style="display:none">↗</button>
         </div>
         <div class="panel-iframe-wrapper" id="link-preview-wrapper">
-          <!-- No allow-same-origin: prevents sandboxed page from escaping with scripts -->
           <iframe id="link-preview-iframe" sandbox="allow-scripts allow-forms allow-popups allow-popups-to-escape-sandbox" referrerpolicy="no-referrer"></iframe>
         </div>
         <div class="panel-empty" id="link-empty" data-i18n="noLink">No link set for this node</div>
@@ -1156,7 +1524,13 @@ function applyI18n() {
 <input type="file" id="import-input" accept=".json,.md,.markdown,.txt,application/json,text/markdown,text/plain" onchange="App.importFile(event)">
 
 <!-- Drop overlay -->
-<div class="drop-overlay hidden" id="drop-overlay"><span data-i18n="dropImport">Drop to import JSON / Markdown</span></div>
+<div class="drop-overlay hidden" id="drop-overlay">
+  <div class="drop-card">
+    <strong data-i18n="dropImport">Drop to import JSON / Markdown</strong>
+    <span data-i18n="dropImportHint">.json · .md · .txt</span>
+  </div>
+</div>
+<div id="toast-stack" aria-live="polite"></div>
 
 <!-- Paste Markdown modal -->
 <div class="paste-modal-overlay hidden" id="paste-md-overlay">
@@ -1180,7 +1554,7 @@ const App = (() => {
   const MAP_PREFIX = 'mindmap_data_';
 
   let mei = null;
-  let state = { maps: [], currentMapId: null, theme: 'light' };
+  let state = { maps: [], currentMapId: null, theme: 'light', sidebarCollapsed: false };
   let saveTimer = null;
   let noteTimer = null;
   let iframeTimer = null;
@@ -1194,6 +1568,7 @@ const App = (() => {
   let dragDepth = 0;
   const IFRAME_DEBOUNCE_MS = 400;
   const SHARE_MAX_JSON_CHARS = 2 * 1024 * 1024; // 2MB uncompressed
+  const MAP_DOT_COLORS = ['#0071e3', '#5e5ce6', '#bf5af2', '#ff2d55', '#ff9f0a', '#30d158', '#64d2ff', '#ac8e68'];
 
   // ===== Storage =====
   function safeSetItem(key, value) {
@@ -1202,7 +1577,7 @@ const App = (() => {
       return true;
     } catch (e) {
       console.error('[storage] setItem failed:', key, e);
-      toast(t('storageFull'));
+      toast(t('storageFull'), 'err');
       return false;
     }
   }
@@ -1214,6 +1589,7 @@ const App = (() => {
     } catch (e) { /* ignore */ }
     if (!state.maps) state.maps = [];
     if (!state.theme) state.theme = 'light';
+    if (state.sidebarCollapsed === undefined) state.sidebarCollapsed = false;
   }
 
   function saveState() {
@@ -1236,11 +1612,17 @@ const App = (() => {
   }
 
   // ===== Toast =====
-  function toast(msg) {
+  function toast(msg, kind) {
+    var stack = document.getElementById('toast-stack');
+    if (!stack) {
+      stack = document.createElement('div');
+      stack.id = 'toast-stack';
+      document.body.appendChild(stack);
+    }
     const el = document.createElement('div');
-    el.className = 'toast';
+    el.className = 'toast toast-' + (kind || 'ok');
     el.textContent = msg;
-    document.body.appendChild(el);
+    stack.appendChild(el);
     setTimeout(() => el.remove(), 2100);
   }
 
@@ -1254,12 +1636,48 @@ const App = (() => {
     return { nodeData: { topic, id: 'n_' + Date.now() + '_' + Math.random().toString(36).slice(2, 8), children: [] } };
   };
 
+  function buildAppTheme(isDark) {
+    // Customize Mind Elixir palette to match chrome
+    var base = isDark
+      ? (MindElixir.DARK_THEME ? Object.assign({}, MindElixir.DARK_THEME) : {})
+      : (MindElixir.THEME ? Object.assign({}, MindElixir.THEME) : {});
+    var name = isDark ? 'app-dark' : 'app-light';
+    var palette = isDark
+      ? {
+          name: name,
+          palette: ['#0a84ff', '#5e5ce6', '#bf5af2', '#ff375f', '#ff9f0a', '#30d158', '#64d2ff', '#ffd60a'],
+          cssVar: Object.assign({}, base.cssVar || {}, {
+            '--main-color': '#f5f5f7',
+            '--main-bgcolor': '#1c1c1e',
+            '--color': '#f5f5f7',
+            '--bgcolor': '#000000',
+            '--panel-color': '#2c2c2e',
+            '--selected': '#0a84ff',
+          }),
+        }
+      : {
+          name: name,
+          palette: ['#0071e3', '#5e5ce6', '#af52de', '#ff2d55', '#ff9f0a', '#34c759', '#5ac8fa', '#ac8e68'],
+          cssVar: Object.assign({}, base.cssVar || {}, {
+            '--main-color': '#1d1d1f',
+            '--main-bgcolor': '#ffffff',
+            '--color': '#1d1d1f',
+            '--bgcolor': '#f2f2f7',
+            '--panel-color': '#ffffff',
+            '--selected': '#0071e3',
+          }),
+        };
+    // Keep other base fields if present
+    return Object.assign({}, base, palette);
+  }
+
   function initMindElixir(data) {
     // data must be { nodeData: {...} } format
     if (mei) return;
     mei = new (ME())({
       el: '#map',
       direction: MindElixir.SIDE ?? 2,
+      theme: buildAppTheme(state.theme === 'dark'),
       contextMenu: true,
       contextMenuOption: {
         focus: true,
@@ -1608,7 +2026,7 @@ const App = (() => {
 
   function deleteMap(id) {
     if (state.maps.length <= 1) {
-      toast(t('keepOne'));
+      toast(t('keepOne'), 'warn');
       return;
     }
     const map = state.maps.find(m => m.id === id);
@@ -1793,7 +2211,7 @@ const App = (() => {
         toast(t('pngExported'));
       });
     } catch (e) {
-      toast(t('pngFail') + e.message);
+      toast(t('pngFail') + e.message, 'err');
     }
   }
 
@@ -1828,13 +2246,13 @@ const App = (() => {
     try {
       // Bound compressed payload size before decompress (URL length ~ chars)
       if (match[1].length > SHARE_MAX_JSON_CHARS) {
-        toast(t('shareTooBig'));
+        toast(t('shareTooBig'), 'warn');
         history.replaceState(null, '', window.location.pathname + window.location.search);
         return false;
       }
       var json = LZString.decompressFromEncodedURIComponent(match[1]);
       if (!json || json.length > SHARE_MAX_JSON_CHARS) {
-        toast(t('shareTooBig'));
+        toast(t('shareTooBig'), 'warn');
         history.replaceState(null, '', window.location.pathname + window.location.search);
         return false;
       }
@@ -1866,7 +2284,7 @@ const App = (() => {
       return true;
     } catch (e) {
       console.error('[share] Failed to load shared map:', e);
-      toast(t('importFail') + e.message);
+      toast(t('importFail') + e.message, 'err');
       return false;
     }
   }
@@ -2078,7 +2496,7 @@ const App = (() => {
 
   function readAndImportFile(file) {
     var reader = new FileReader();
-    reader.onerror = function() { toast(t('fileReadFail')); };
+    reader.onerror = function() { toast(t('fileReadFail'), 'err'); };
     reader.onload = function() {
       try {
         var text = String(reader.result || '');
@@ -2092,7 +2510,7 @@ const App = (() => {
         }
       } catch (e) {
         console.error('[import] ERROR:', e.message, e.stack);
-        toast(t('importFail') + (e.message || t('unknownError')));
+        toast(t('importFail') + (e.message || t('unknownError')), 'err');
       }
     };
     reader.readAsText(file);
@@ -2193,7 +2611,7 @@ const App = (() => {
   function importMarkdownText(text, filename) {
     var nodeData = markdownToNodeData(text);
     if (!nodeData) {
-      toast(t('emptyMd'));
+      toast(t('emptyMd'), 'warn');
       return null;
     }
     if (filename) {
@@ -2224,7 +2642,7 @@ const App = (() => {
     var input = document.getElementById('paste-md-input');
     var text = input ? input.value : '';
     if (!text || !text.trim()) {
-      toast(t('emptyMd'));
+      toast(t('emptyMd'), 'warn');
       return;
     }
     importMarkdownText(text);
@@ -2292,7 +2710,7 @@ const App = (() => {
 
   function copySelectionAsMarkdown() {
     var node = getSelectedNodeObj();
-    if (!node) { toast(t('selectNodeFirst')); return; }
+    if (!node) { toast(t('selectNodeFirst'), 'warn'); return; }
     var md = nodeToMarkdown(node, 0);
     copyText(md).then(function() { toast(t('copied')); }).catch(function() {
       prompt(t('copied'), md);
@@ -2301,7 +2719,7 @@ const App = (() => {
 
   function copySelectionAsJSON() {
     var node = getSelectedNodeObj();
-    if (!node) { toast(t('selectNodeFirst')); return; }
+    if (!node) { toast(t('selectNodeFirst'), 'warn'); return; }
     var json = JSON.stringify(stripNodeForExport(node), null, 2);
     copyText(json).then(function() { toast(t('copied')); }).catch(function() {
       prompt(t('copied'), json);
@@ -2457,15 +2875,80 @@ const App = (() => {
   function applyTheme() {
     document.documentElement.setAttribute('data-theme', state.theme);
     const btn = document.getElementById('theme-btn');
-    if (state.theme === 'dark') {
-      btn.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="width:16px;height:16px"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>';
-    } else {
-      btn.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="width:16px;height:16px"><circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/></svg>';
+    if (btn) {
+      if (state.theme === 'dark') {
+        btn.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="width:16px;height:16px"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>';
+      } else {
+        btn.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="width:16px;height:16px"><circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/></svg>';
+      }
     }
-    if (mei) {
-      const theme = state.theme === 'dark' ? MindElixir.DARK_THEME : MindElixir.THEME;
-      mei.changeTheme(theme);
+    if (mei && typeof mei.changeTheme === 'function') {
+      try {
+        mei.changeTheme(buildAppTheme(state.theme === 'dark'));
+      } catch (e) {
+        const theme = state.theme === 'dark' ? MindElixir.DARK_THEME : MindElixir.THEME;
+        mei.changeTheme(theme);
+      }
     }
+  }
+
+  // ===== Sidebar / menus =====
+  function applySidebarState() {
+    var sidebar = document.getElementById('sidebar');
+    var backdrop = document.getElementById('sidebar-backdrop');
+    var collapsed = !!state.sidebarCollapsed;
+    document.body.classList.toggle('sidebar-collapsed', collapsed);
+    if (sidebar) sidebar.classList.toggle('collapsed', collapsed);
+    // Mobile: backdrop only when open
+    var isMobile = window.matchMedia && window.matchMedia('(max-width: 768px)').matches;
+    if (backdrop) {
+      backdrop.classList.toggle('visible', isMobile && !collapsed);
+    }
+    setTimeout(relayoutMap, 280);
+  }
+
+  function toggleSidebar() {
+    state.sidebarCollapsed = !state.sidebarCollapsed;
+    saveState();
+    applySidebarState();
+  }
+
+  function closeMenus() {
+    var exportMenu = document.getElementById('export-menu');
+    var moreMenu = document.getElementById('more-menu');
+    if (exportMenu) exportMenu.classList.add('hidden');
+    if (moreMenu) moreMenu.classList.add('hidden');
+  }
+
+  function toggleExportMenu(e) {
+    if (e) e.stopPropagation();
+    var menu = document.getElementById('export-menu');
+    var more = document.getElementById('more-menu');
+    if (more) more.classList.add('hidden');
+    if (menu) menu.classList.toggle('hidden');
+  }
+
+  function toggleMoreMenu(e) {
+    if (e) e.stopPropagation();
+    var menu = document.getElementById('more-menu');
+    var exp = document.getElementById('export-menu');
+    if (exp) exp.classList.add('hidden');
+    if (menu) menu.classList.toggle('hidden');
+  }
+
+  function mapDotColor(name) {
+    var s = String(name || '');
+    var h = 0;
+    for (var i = 0; i < s.length; i++) h = ((h << 5) - h) + s.charCodeAt(i);
+    return MAP_DOT_COLORS[Math.abs(h) % MAP_DOT_COLORS.length];
+  }
+
+  function updateCanvasEmpty() {
+    var el = document.getElementById('canvas-empty');
+    if (!el) return;
+    // Show empty when no maps (should be rare) or when filter matches nothing and no current map
+    var show = !state.maps || state.maps.length === 0;
+    el.classList.toggle('hidden', !show);
   }
 
   // ===== Shortcuts =====
@@ -2501,9 +2984,10 @@ const App = (() => {
       const match = !q || (m.name || '').toLowerCase().indexOf(q) !== -1;
       if (match) visible++;
       const timeStr = formatRelativeTime(m.updatedAt || m.createdAt);
+      const color = mapDotColor(m.name || m.id);
       return `
       <div class="map-item${m.id === state.currentMapId ? ' active' : ''}${match ? '' : ' hidden-filter'}" data-id="${m.id}" onclick="App.switchMap('${m.id}')">
-        <span class="map-icon">📄</span>
+        <span class="map-dot" style="background:${color}"></span>
         <div class="map-item-body">
           <span class="map-name" ondblclick="event.stopPropagation(); App.startRename('${m.id}')" title="${escapeHtml(t('rename'))}">${escapeHtml(m.name)}</span>
           ${timeStr ? `<span class="map-time">${escapeHtml(timeStr)}</span>` : ''}
@@ -2514,6 +2998,7 @@ const App = (() => {
     if (q && visible === 0) {
       list.innerHTML += `<div class="map-item" style="cursor:default;opacity:.7;justify-content:center;">${escapeHtml(t('noMapMatch'))}</div>`;
     }
+    updateCanvasEmpty();
   }
 
   function onMapListSearch(value) {
@@ -2540,8 +3025,15 @@ const App = (() => {
   // ===== Init =====
   function init() {
     loadState();
+    // Mobile: start with sidebar collapsed for more canvas room
+    if (window.matchMedia && window.matchMedia('(max-width: 768px)').matches) {
+      if (state.sidebarCollapsed === false && state._mobileDefaulted === undefined) {
+        state.sidebarCollapsed = true;
+      }
+    }
     applyTheme();
     applyI18n();
+    applySidebarState();
 
     // Check for shared map from URL hash first
     if (loadFromShareURL()) {
@@ -2558,6 +3050,7 @@ const App = (() => {
       const currentId = state.currentMapId || state.maps[0].id;
       switchMap(currentId);
     }
+    updateCanvasEmpty();
 
     // CLI mode: auto-import from server (dedupes identical content)
     autoImport();
@@ -2569,6 +3062,11 @@ const App = (() => {
     // Init right panel events
     initPanelResize();
     initDragDrop();
+
+    // Close dropdowns on outside click
+    document.addEventListener('click', function(e) {
+      if (!e.target.closest('.dropdown')) closeMenus();
+    });
 
     // Map list search
     var mapSearch = document.getElementById('map-list-search');
@@ -2643,11 +3141,12 @@ const App = (() => {
         }
         return;
       }
-      // Escape: close panels
+      // Escape: close panels / menus
       if (e.key === 'Escape') {
         document.getElementById('shortcuts-panel').classList.add('hidden');
         closePasteMd();
         closeNodeSearch();
+        closeMenus();
         if (panelVisible && !typing) toggleRightPanel();
       }
     });
@@ -2700,6 +3199,10 @@ const App = (() => {
     toggleTheme,
     toggleShortcuts,
     toggleRightPanel,
+    toggleSidebar,
+    toggleExportMenu,
+    toggleMoreMenu,
+    closeMenus,
     setPanelTab,
     setNodeLink,
     openLinkExternally,
