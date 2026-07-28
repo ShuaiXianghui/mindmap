@@ -1,64 +1,72 @@
 # 🧠 思维导图
 
-一个极简、本地优先的单页思维导图应用。基于 [Mind Elixir](https://mind-elixir.com/) v5 构建，纯前端，数据存储在浏览器本地。
+一个极简、本地优先的单页思维导图应用。基于 [Mind Elixir](https://mind-elixir.com/) v5 构建，纯前端，数据存储在浏览器本地。可选 Tauri 桌面端。
 
 ## 快速开始
 
 ```bash
-# 打开应用
+# 打开应用（依赖已 vendored，可离线使用）
 open index.html
 
 # 或使用 CLI 一键加载导图
 ./mindmap <你的导图.json>
 ```
 
-无需安装、无需注册、无需后端。首次加载需联网（CDN 依赖），之后浏览器缓存可加速。
+无需安装、无需注册、无需后端。第三方库位于 `vendor/`。
 
 ## 功能
 
-- **多导图管理** — 创建、切换、删除、重命名
-- **智能导入** — 支持 7 种 JSON 格式自动识别（AI 生成的 JSON 可直接导入）
-- **导出** — JSON 格式导出 / PNG 图片导出
-- **链接预览** — 为节点设置链接，右侧面板 iframe 分屏预览网页
-- **节点笔记** — 为任意节点添加 Markdown 笔记，自动保存
-- **主题切换** — 浅色 / 深色模式
-- **中英文切换** — 支持中文/English 界面语言切换
-- **节点折叠** — 点击节点旁圆形按钮展开/收起子节点
-- **键盘快捷键** — Tab 加子节点、Enter 加兄弟节点、Space 编辑、Ctrl+S 保存
-- **自动保存** — 每次操作后 500ms 自动保存到 localStorage
-- **CLI 模式** — `./mindmap xxx.json` 一键启动并自动加载
+- **多导图管理** — 创建、切换、删除（需确认）、重命名；列表搜索与最近编辑时间
+- **智能导入** — 多种 JSON 格式自动识别（AI 友好）
+- **Markdown / 大纲导入** — 粘贴 `#` 标题、缩进或 `-` 列表；支持 `.md` 文件与拖拽导入
+- **导出** — JSON / PNG（文件名取导图名；优先 Mind Elixir 原生 PNG）
+- **复制回灌 AI** — 选中节点「复制 MD / 复制 JSON」
+- **节点搜索** — `Ctrl/Cmd+F` 在当前导图内搜索并定位
+- **分享链接** — LZ-String 压缩写入 URL hash
+- **链接预览** — 右侧面板 iframe（防抖 + 沙箱）
+- **节点笔记** — 纯文本笔记，自动保存
+- **主题 / 语言** — 浅色/深色；中英文切换不刷新页面
+- **自动保存** — 500ms 防抖；关闭标签 / 切后台强制落盘
+- **CLI** — `./mindmap xxx.json`；相同内容去重；端口自动探测
+- **桌面端** — Tauri 2（macOS / Windows）
 
 ## CLI 用法
 
 ```bash
-# 加载指定导图文件
-./mindmap ganggan.json
-
-# 不加参数，打开空白导图
-./mindmap
+./mindmap path/to/map.json
+./mindmap   # 仅打开应用
 ```
 
-服务器自动启动在 `localhost:8765`，浏览器自动打开。
-
-添加到 PATH 后可在任意目录使用：
+默认 `localhost:8765`，占用时自动递增；CLI 解析实际端口再打开浏览器。
 
 ```bash
 export PATH="$PATH:/path/to/mindmap"
 ```
 
-## 与 AI 配合使用
-
-让 Claude Code 或任何 AI 生成思维导图 JSON，然后用 CLI 打开：
+## 与 AI 配合
 
 > "帮我把 Python 学习路线整理成思维导图，保存 json 并打开"
 
-AI 生成的 JSON 格式很自由，以下格式都能自动识别：
-- `{ nodeData: { topic, children } }` — 标准格式
-- `{ name/topic/title: "主题", children: [...] }` — 裸节点树
-- `{ meta, nodes: [{ name, children }] }` — AI 常见输出
-- `{ root: {...} }` / `{ data: {...} }` — 嵌套包装
-- `{ mindmap/map: {...} }` — 工具特定格式
-- `[{...}, {...}]` — 节点数组
+或让 AI 输出 Markdown 大纲，在应用内「粘贴大纲」导入。
+
+**JSON 形态（自动识别）：**
+- `{ nodeData: { topic, children } }`
+- `{ name/topic/title, children }`
+- `{ nodes: [...] }` / `{ root }` / `{ data }` / `{ mindmap|map }`
+- `[{...}, ...]`
+
+**Markdown 示例：**
+```markdown
+# Python 学习路线
+## 基础
+- 变量与类型
+- 控制流
+## 进阶
+- 装饰器
+- 异步
+```
+
+选中子树 → **复制 MD / 复制 JSON** → 粘贴回 AI 继续讨论。
 
 ## 快捷键
 
@@ -68,28 +76,42 @@ AI 生成的 JSON 格式很自由，以下格式都能自动识别：
 | Enter | 添加兄弟节点 |
 | Space | 编辑节点 |
 | Delete / Backspace | 删除节点 |
-| Ctrl+Z | 撤销 |
-| Ctrl+Y | 重做 |
-| Ctrl+S | 手动保存 |
+| Ctrl+Z / Ctrl+Y | 撤销 / 重做 |
+| Ctrl+S | 保存 |
+| Ctrl/Cmd+F | 搜索节点 |
 | 滚轮 | 缩放 |
 | 拖拽空白区 | 平移画布 |
+| 拖入 .json / .md | 导入文件 |
 
 ## 技术栈
 
-- Mind Elixir v5.11.2（CDN）
-- html2canvas（PNG 导出）
-- localStorage（数据持久化）
-- 纯 HTML/CSS/JS，单文件，零依赖构建
+- Mind Elixir v5.11.2、html2canvas、lz-string（`vendor/`）
+- localStorage 持久化
+- Python 标准库 CLI 服务
+- Tauri 2 可选桌面壳
+- 零前端构建
 
 ## 项目结构
 
 ```
 .
-├── index.html          # 主应用（单文件，含 HTML/CSS/JS）
-├── server.py           # CLI 本地服务器
-├── mindmap             # CLI 启动脚本
-├── CLAUDE.md           # Claude Code 配置
+├── index.html
+├── vendor/
+├── server.py
+├── mindmap
+├── scripts/vendor-deps.js
+├── src-tauri/
+├── CLAUDE.md
 └── README.md
+```
+
+## 桌面端
+
+```bash
+npm install
+npm run dev
+npm run build:mac
+npm run build:win
 ```
 
 ## 许可

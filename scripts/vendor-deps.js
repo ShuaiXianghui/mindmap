@@ -3,11 +3,11 @@ const fs = require('fs');
 const path = require('path');
 
 const VENDOR_DIR = path.join(__dirname, '..', 'vendor');
+// Only libraries actually loaded by index.html. (JSZip reserved for future XMind import.)
 const URLS = {
   'MindElixir.css': 'https://cdn.jsdelivr.net/npm/mind-elixir@5.11.2/dist/MindElixir.css',
   'MindElixir.iife.js': 'https://cdn.jsdelivr.net/npm/mind-elixir@5.11.2/dist/MindElixir.iife.js',
   'html2canvas.min.js': 'https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js',
-  'jszip.min.js': 'https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js',
   'lz-string.min.js': 'https://cdn.jsdelivr.net/npm/lz-string@1.5.0/libs/lz-string.min.js',
 };
 
