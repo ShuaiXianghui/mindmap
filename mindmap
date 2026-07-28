@@ -3,20 +3,52 @@
 # Usage: mindmap <file.json>
 #        mindmap              (open without auto-load)
 
-SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
+set -euo pipefail
 
-# Start server in background
+SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
+LOG="$(mktemp -t mindmap.XXXXXX)"
+cleanup() { rm -f "$LOG"; }
+trap cleanup EXIT
+
+# Start server in background; capture stdout so we can read the actual port
 if [ $# -gt 0 ]; then
-    python3 "$SCRIPT_DIR/server.py" "$1" &
+    python3 "$SCRIPT_DIR/server.py" "$1" >"$LOG" 2>&1 &
 else
-    python3 "$SCRIPT_DIR/server.py" &
+    python3 "$SCRIPT_DIR/server.py" >"$LOG" 2>&1 &
 fi
 SERVER_PID=$!
 
-# Wait for server to be ready
-sleep 1
+# Wait for READY line (actual bound port may differ from 8765)
+URL=""
+for _ in $(seq 1 50); do
+    if ! kill -0 "$SERVER_PID" 2>/dev/null; then
+        echo "[mindmap] Server failed to start:" >&2
+        cat "$LOG" >&2
+        exit 1
+    fi
+    if grep -q '\[mindmap\] READY ' "$LOG" 2>/dev/null; then
+        URL="$(grep '\[mindmap\] READY ' "$LOG" | head -1 | sed 's/.*READY //' | tr -d '\r')"
+        break
+    fi
+    sleep 0.1
+done
 
-# Open browser
-open "http://localhost:8765" 2>/dev/null || xdg-open "http://localhost:8765" 2>/dev/null
+if [ -z "$URL" ]; then
+    echo "[mindmap] Timed out waiting for server. Log:" >&2
+    cat "$LOG" >&2
+    kill "$SERVER_PID" 2>/dev/null || true
+    exit 1
+fi
 
-echo "[mindmap] http://localhost:8765 (PID $SERVER_PID)"
+# Keep server log streaming to terminal for debugging (optional tail of remaining output)
+# Open browser at the actual bound URL
+if command -v open >/dev/null 2>&1; then
+    open "$URL"
+elif command -v xdg-open >/dev/null 2>&1; then
+    xdg-open "$URL"
+else
+    echo "[mindmap] Open this URL in your browser: $URL"
+fi
+
+echo "[mindmap] $URL (PID $SERVER_PID)"
+# Leave server running in background; do not wait on it

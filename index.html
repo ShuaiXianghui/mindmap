@@ -662,7 +662,9 @@ const I18N = {
     untitledMap: '未命名导图',
     mapCreated: '已创建新导图',
     keepOne: '至少保留一张导图',
+    deleteConfirm: '确定删除导图「{name}」？此操作不可恢复。',
     mapDeleted: '已删除导图',
+    storageFull: '保存失败：本地存储空间不足，请导出备份后删除部分导图',
     jsonExported: '已导出 JSON',
     noContainer: '无法导出：未找到导图容器',
     pngExported: '已导出图片',
@@ -739,7 +741,9 @@ const I18N = {
     untitledMap: 'Untitled map',
     mapCreated: 'Map created',
     keepOne: 'Keep at least one map',
+    deleteConfirm: 'Delete map "{name}"? This cannot be undone.',
     mapDeleted: 'Map deleted',
+    storageFull: 'Save failed: local storage is full. Export a backup, then delete some maps.',
     jsonExported: 'JSON exported',
     noContainer: 'Export failed: container not found',
     pngExported: 'PNG exported',
@@ -936,6 +940,17 @@ const App = (() => {
   let panelVisible = false;
 
   // ===== Storage =====
+  function safeSetItem(key, value) {
+    try {
+      localStorage.setItem(key, value);
+      return true;
+    } catch (e) {
+      console.error('[storage] setItem failed:', key, e);
+      toast(t('storageFull'));
+      return false;
+    }
+  }
+
   function loadState() {
     try {
       const raw = localStorage.getItem(STORAGE_KEY);
@@ -946,7 +961,7 @@ const App = (() => {
   }
 
   function saveState() {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+    return safeSetItem(STORAGE_KEY, JSON.stringify(state));
   }
 
   function loadMapData(id) {
@@ -957,7 +972,7 @@ const App = (() => {
   }
 
   function saveMapData(id, data) {
-    localStorage.setItem(MAP_PREFIX + id, JSON.stringify(data));
+    return safeSetItem(MAP_PREFIX + id, JSON.stringify(data));
   }
 
   function deleteMapData(id) {
@@ -1047,30 +1062,55 @@ const App = (() => {
   }
 
   // ===== Auto-save (debounced) =====
+  // Apply pending note edits from the panel textarea immediately
+  function flushPendingNote() {
+    clearTimeout(noteTimer);
+    if (!selectedNode || !selectedNode.id) return;
+    var noteInput = document.getElementById('node-note-input');
+    if (!noteInput) return;
+    var noteText = noteInput.value || '';
+    if (noteText) {
+      selectedNode.note = noteText;
+    } else {
+      delete selectedNode.note;
+    }
+  }
+
+  // Sync-save current map (no debounce). Used by manual save, export, and unload.
+  function flushSave(opts) {
+    opts = opts || {};
+    if (!state.currentMapId) return false;
+    flushPendingNote();
+    clearTimeout(saveTimer);
+    if (!mei) return false;
+    const data = wrapData(mei.getData());
+    if (!data) return false;
+    const ok = saveMapData(state.currentMapId, data);
+    if (ok) updateMapTimestamp(state.currentMapId, { quiet: !!opts.quiet });
+    return ok;
+  }
+
   function autoSave() {
     if (!state.currentMapId) return;
     clearTimeout(saveTimer);
     saveTimer = setTimeout(() => {
-      if (!mei || !state.currentMapId) return;
-      const data = wrapData(mei.getData());
-      if (data) { saveMapData(state.currentMapId, data); updateMapTimestamp(state.currentMapId); }
+      flushSave({ quiet: true });
     }, 500);
   }
 
   function saveCurrentMap() {
-    if (!mei || !state.currentMapId) return;
-    clearTimeout(saveTimer);
-    const data = wrapData(mei.getData());
-    if (data) { saveMapData(state.currentMapId, data); updateMapTimestamp(state.currentMapId); }
-    toast(t('saved'));
+    if (!state.currentMapId) return;
+    if (flushSave()) toast(t('saved'));
   }
 
-  function updateMapTimestamp(id) {
+  function updateMapTimestamp(id, opts) {
+    opts = opts || {};
     const map = state.maps.find(m => m.id === id);
     if (map) {
       map.updatedAt = Date.now();
       saveState();
-      renderMapList();
+      // Avoid full list re-render on background autosave/unload
+      if (!opts.quiet) renderMapList();
     }
   }
 
@@ -1275,10 +1315,9 @@ const App = (() => {
   }
 
   function switchMap(id) {
-    // Save current first
+    // Save current first (including pending notes)
     if (state.currentMapId && mei) {
-      const data = wrapData(mei.getData());
-      if (data) saveMapData(state.currentMapId, data);
+      flushSave({ quiet: true });
     }
     state.currentMapId = id;
     saveState();
@@ -1292,6 +1331,19 @@ const App = (() => {
       toast(t('keepOne'));
       return;
     }
+    const map = state.maps.find(m => m.id === id);
+    const name = (map && map.name) || t('untitledMap');
+    if (!confirm(t('deleteConfirm').replace('{name}', name))) return;
+
+    // Persist current map first if we're about to switch away
+    if (state.currentMapId && state.currentMapId !== id) {
+      flushSave({ quiet: true });
+    } else if (state.currentMapId === id) {
+      // Drop pending timers; map is being removed
+      clearTimeout(saveTimer);
+      clearTimeout(noteTimer);
+    }
+
     deleteMapData(id);
     state.maps = state.maps.filter(m => m.id !== id);
     if (state.currentMapId === id) {
@@ -1400,7 +1452,17 @@ const App = (() => {
   // ===== Export =====
   function exportJSON() {
     if (!state.currentMapId) return;
-    const data = loadMapData(state.currentMapId);
+    // Prefer live canvas data so unsaved edits within the debounce window are included
+    let data = null;
+    if (mei) {
+      flushPendingNote();
+      data = wrapData(mei.getData());
+      if (data) {
+        saveMapData(state.currentMapId, data);
+        updateMapTimestamp(state.currentMapId, { quiet: true });
+      }
+    }
+    if (!data) data = loadMapData(state.currentMapId);
     if (!data) return;
     const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
     downloadBlob(blob, 'mindmap.json');
@@ -1735,6 +1797,20 @@ const App = (() => {
         // Also close right panel
         if (panelVisible) toggleRightPanel();
       }
+    });
+
+    // Flush pending edits before tab close / refresh / language switch reload
+    window.addEventListener('beforeunload', () => {
+      flushSave({ quiet: true });
+    });
+    // Mobile browsers and tab discard often fire visibilitychange more reliably
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'hidden') {
+        flushSave({ quiet: true });
+      }
+    });
+    window.addEventListener('pagehide', () => {
+      flushSave({ quiet: true });
     });
 
     // Close shortcuts panel on outside click
