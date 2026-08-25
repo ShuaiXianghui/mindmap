@@ -1,0 +1,38 @@
+name: 部署到 ShuaiBox
+
+on:
+  push:
+    branches: [main]
+
+concurrency:
+  group: deploy-vps
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: webfactory/ssh-agent@v0.9.1
+        with:
+          ssh-private-key: ${{ secrets.DEPLOY_SSH_KEY }}
+
+      - name: Trust host key
+        run: |
+          mkdir -p ~/.ssh
+          chmod 700 ~/.ssh
+          cp .github/known_hosts ~/.ssh/known_hosts
+          chmod 644 ~/.ssh/known_hosts
+
+      - name: Rsync to server
+        run: |
+          rsync -avz --chmod=Du=rwx,Dgo=rx,Fu=rw,Fgo=r \
+            index.html root@47.237.163.78:/var/www/mindmap/index.html
+          rsync -avz --delete --chmod=Du=rwx,Dgo=rx,Fu=rw,Fgo=r \
+            vendor/ root@47.237.163.78:/var/www/mindmap/vendor/
+          ssh root@47.237.163.78 \
+            'chown -R caddy:caddy /var/www/mindmap'
