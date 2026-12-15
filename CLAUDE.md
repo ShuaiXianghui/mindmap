@@ -24,7 +24,7 @@ open index.html
 npm test                   # run unit tests (node --test tests/core.test.js)
 ```
 
-Desktop: `npm run dev` / `npm run build:mac` / `npm run build:win`.
+Desktop: `npm run dev` (cross-platform Node dev server `scripts/dev-server.js`) / `npm run build:mac` / `npm run build:mac:universal` / `npm run build:win` (auto-runs `scripts/prepare-frontend.js` to build `dist-frontend/`). CI desktop builds: `.github/workflows/build-desktop.yml`.
 
 ## Architecture
 

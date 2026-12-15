@@ -6,10 +6,11 @@
   "build": {
     "frontendDist": "../dist-frontend",
     "devUrl": "http://localhost:8765",
-    "beforeDevCommand": "python3 ../server.py",
-    "beforeBuildCommand": ""
+    "beforeDevCommand": "npm run serve:dev",
+    "beforeBuildCommand": "npm run prepare:frontend"
   },
   "app": {
+    "withGlobalTauri": true,
     "windows": [
       {
         "title": "Mind Map",

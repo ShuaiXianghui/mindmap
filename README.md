@@ -127,10 +127,14 @@ npm test
 
 ```bash
 npm install
-npm run dev
-npm run build:mac
-npm run build:win
+npm run dev                  # 启动跨平台本地开发服务 + Tauri 窗口
+npm run build:mac            # 构建当前架构 macOS (.dmg)
+npm run build:mac:universal  # 构建 macOS 通用版 (Apple Silicon + Intel .dmg)
+npm run build:win            # 构建 Windows 安装包 (.msi + .exe)
 ```
+
+- 打包前会自动执行 `npm run prepare:frontend` 将网页与 `vendor/` 资源复制到 `dist-frontend/`。
+- 推送 `v*` 标签或在 GitHub Actions 手动运行 **构建桌面应用 (macOS & Windows)**，即可自动产出 macOS Universal `.dmg` 与 Windows `.msi` / `.exe` 安装包。
 
 ## 许可
 

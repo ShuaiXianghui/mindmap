@@ -1788,7 +1788,7 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
     }
 
     function autoImport() {
-      if (window.location.protocol === 'file:') return;
+      if (window.location.protocol === 'file:' || window.__TAURI__) return;
       fetch('./auto-load.json')
         .then(function(res) {
           if (!res.ok) return;

@@ -4,10 +4,13 @@
   "private": true,
   "scripts": {
     "test": "node --test tests/core.test.js",
+    "prepare:frontend": "node scripts/prepare-frontend.js",
+    "serve:dev": "node scripts/dev-server.js",
     "tauri": "tauri",
     "dev": "tauri dev",
     "build:mac": "tauri build --bundles dmg",
-    "build:win": "tauri build --bundles msi"
+    "build:mac:universal": "tauri build --target universal-apple-darwin --bundles dmg",
+    "build:win": "tauri build --bundles msi,nsis"
   },
   "devDependencies": {
     "@tauri-apps/cli": "^2"
