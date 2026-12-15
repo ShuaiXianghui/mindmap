@@ -105,7 +105,7 @@ jobs:
           merge-multiple: true
 
       - name: List release assets
-        run: ls -lh release-assets
+        run: find release-assets -type f -exec ls -lh {} +
 
       - name: Publish Release
         env:
@@ -119,10 +119,15 @@ jobs:
             VER="$(node -p "require('./package.json').version")"
             TAG="v${VER}"
           fi
+          mapfile -t ASSETS < <(find release-assets -type f | sort)
+          if [ ${#ASSETS[@]} -eq 0 ]; then
+            echo "No release asset files found" >&2
+            exit 1
+          fi
           if gh release view "$TAG" >/dev/null 2>&1; then
-            gh release upload "$TAG" release-assets/* --clobber
+            gh release upload "$TAG" "${ASSETS[@]}" --clobber
           else
-            gh release create "$TAG" release-assets/* \
+            gh release create "$TAG" "${ASSETS[@]}" \
               --title "Mind Map ${TAG}" \
               --notes "自动构建的桌面端安装包：macOS Universal（Apple Silicon + Intel `.dmg`）与 Windows x64（`.msi` / `.exe`）。"
           fi
