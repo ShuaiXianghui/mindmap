@@ -3,6 +3,7 @@
   "version": "1.0.0",
   "private": true,
   "scripts": {
+    "test": "node --test tests/core.test.js",
     "tauri": "tauri",
     "dev": "tauri dev",
     "build:mac": "tauri build --bundles dmg",

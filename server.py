@@ -11,8 +11,9 @@ PORT = 8765
 DIR = os.path.dirname(os.path.abspath(__file__))
 
 
-class ReusableServer(socketserver.TCPServer):
+class ReusableServer(socketserver.ThreadingTCPServer):
     allow_reuse_address = True
+    daemon_threads = True
 
 
 def main():

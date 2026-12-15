@@ -31,7 +31,8 @@ jobs:
       - name: Rsync to server
         run: |
           rsync -avz --chmod=Du=rwx,Dgo=rx,Fu=rw,Fgo=r \
-            index.html root@47.237.163.78:/var/www/mindmap/index.html
+            index.html styles.css i18n.js app.js manifest.json sw.js icon.svg icon-192.png icon-512.png \
+            root@47.237.163.78:/var/www/mindmap/
           rsync -avz --delete --chmod=Du=rwx,Dgo=rx,Fu=rw,Fgo=r \
             vendor/ root@47.237.163.78:/var/www/mindmap/vendor/
           ssh root@47.237.163.78 \

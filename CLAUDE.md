@@ -4,42 +4,35 @@ Guidance for AI assistants working in this repository.
 
 ## Project overview
 
-Single-page mind mapping app. Main UI/logic: `index.html` (embedded CSS/JS). Renders with [Mind Elixir](https://mind-elixir.com/) v5.11.2; PNG via native `exportPng` or html2canvas; share links via lz-string. Dependencies in `vendor/` (offline-capable). Data in `localStorage`. Optional Tauri 2 shell: `src-tauri/`.
+Zero-build, offline-capable single-page mind mapping app (PWA-ready). Renders with [Mind Elixir](https://mind-elixir.com/) v5.11.2; PNG/SVG via native export or html2canvas fallback; share links via lz-string. Vendored dependencies in `vendor/`. Data persisted in `localStorage`. Optional Tauri 2 shell: `src-tauri/`.
 
-## Running
+## Files
+
+- `index.html` — Semantic HTML shell & PWA meta links
+- `styles.css` — Apple-style design system, Mind Elixir theme/toolbar overrides, Markdown note preview & custom modal styles
+- `i18n.js` — Bilingual (`zh` / `en`) strings, `t()`, `setLang()`, `applyI18n()`
+- `app.js` — `MindMapCore` (pure DOM-free helpers, UMD-exported for tests) + browser `App` IIFE
+- `manifest.json`, `sw.js`, `icon.svg`, `icon-192.png`, `icon-512.png` — PWA manifest, icons & offline Service Worker
+- `tests/core.test.js` — Node built-in unit tests (`npm test`)
+
+## Running & testing
 
 ```bash
 open index.html
-./mindmap                  # local server only
+./mindmap                  # local server only (ThreadingTCPServer)
 ./mindmap path/to/map.json # auto-load JSON
+npm test                   # run unit tests (node --test tests/core.test.js)
 ```
 
 Desktop: `npm run dev` / `npm run build:mac` / `npm run build:win`.
 
-No automated tests or linter.
-
 ## Architecture
 
-**App IIFE** in `index.html`. State `{ maps, currentMapId, theme, … }` → `localStorage` key `mindmap_app`. Trees → `mindmap_data_<id>`.
-
-**Format:** `{ nodeData: { topic, id, expanded, children, direction?, hyperLink?, note? } }`.
-
-**Import:** `normalizeNode` / `tryExtract` (JSON shapes); `markdownToNodeData` (headings, bullets, indent); drag-drop + file input (`.json`/`.md`).
-
-**Dedup (CLI auto-load):** `contentHashOf` fingerprints topic/link/note (ignores ids).
-
-**Save:** 500ms debounce on `operation`; `flushSave` on Ctrl+S, export, switch map, unload (`beforeunload` / `visibilitychange` / `pagehide`).
-
-**Layout:** panel open/resize uses `mei.layout()` + `mei.linkDiv()` (not full `refresh`).
-
-**Search:** map list filter; in-map node search (`Ctrl/Cmd+F`) via `findEle` / `selectNode`.
-
-**Copy out:** selected subtree → Markdown or JSON for AI round-trips.
-
-**i18n:** `setLang` applies without `location.reload`.
-
-## AI workflow
-
-When user asks to make/visualize a mind map:
-1. Write JSON (any supported shape) or Markdown outline as `<topic>.json` / `.md`
-2. Run `./mindmap <file>` for JSON, or open app and use paste/import for Markdown
+- **State:** `{ maps, currentMapId, theme, sidebarCollapsed, sortBy }` → `localStorage` key `mindmap_app` (map meta includes `pinned`, `contentHash`, `createdAt`, `updatedAt`). Trees → `mindmap_data_<id>`.
+- **Format:** `{ nodeData: { topic, id, expanded, children, direction?, hyperLink?, note? } }` (`theme` stripped on load/save/share so app theme controls rendering cleanly).
+- **Import / Backup:** `normalizeNode` / `tryExtract` (JSON shapes); `markdownToNodeData` (headings, bullets, indent); `buildBackupPayload` / `parseBackupPayload` (full multi-map backup/restore with dedup); drag-drop + file input.
+- **Dedup:** `contentHashOf` fingerprints topic/link/note/children (ignores volatile ids and `expanded`).
+- **Save:** 500ms debounce on `operation` / `changeDirection` / `expandNode` / undo / redo; `flushSave` on Ctrl+S, export, switch map, unload (`beforeunload` / `visibilitychange` / `pagehide`).
+- **Canvas controls:** Top toolbar Undo/Redo (synced with Mind Elixir history & cleared on map switch); bottom-right toolbar Fit (`scaleFit()`), Center, Fullscreen, Zoom ±, clickable `100%` zoom readout; clickable canvas note badges.
+- **Right panel:** Link tab (safe `http/https` URL validation + iframe preview) & Note tab (Edit / Markdown Preview toggle).
+- **i18n:** `setLang` applies live without `location.reload`, including Mind Elixir context menu by fixed ID.

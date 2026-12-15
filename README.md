@@ -16,15 +16,18 @@ open index.html
 
 ## 功能
 
-- **多导图管理** — 创建、切换、删除（需确认）、重命名；列表搜索与最近编辑时间
+- **多导图管理** — 创建、切换、复制（Duplicate）、置顶（Pin）、重命名、自定义确认删除；支持按最近编辑 / 创建时间 / 名称排序与列表搜索
+- **全量备份与恢复** — 一键导出全部导图为单个 JSON 备份；恢复时自动去重合并，避免清缓存丢数据
 - **智能导入** — 多种 JSON 格式自动识别（AI 友好）
 - **Markdown / 大纲导入** — 粘贴 `#` 标题、缩进或 `-` 列表；支持 `.md` 文件与拖拽导入
-- **导出** — JSON / PNG（文件名取导图名；优先 Mind Elixir 原生 PNG）
+- **多格式导出** — PNG / SVG / Markdown / JSON（文件名取导图名；优先 Mind Elixir 原生导出）
+- **画布效率增强** — 顶栏撤销/重做按钮、底栏一键适应画布与实时缩放比例（点击重置 100%）、节点笔记角标
 - **复制回灌 AI** — 选中节点「复制 MD / 复制 JSON」
-- **节点搜索** — `Ctrl/Cmd+F` 在当前导图内搜索并定位
+- **节点搜索** — `Ctrl/Cmd+F` 在当前导图内搜索定位并自动展开折叠分支
 - **分享链接** — LZ-String 压缩写入 URL hash
-- **链接预览** — 右侧面板 iframe（防抖 + 沙箱）
-- **节点笔记** — 纯文本笔记，自动保存
+- **链接预览** — 右侧面板 iframe（协议安全校验 + 防抖 + 沙箱 + 外链快捷跳转）
+- **节点笔记** — 支持编辑与 Markdown 实时预览切换，自动保存
+- **PWA 离线安装** — 内置 `manifest.json` 与 Service Worker，支持手机/桌面端作为独立应用离线使用
 - **主题 / 语言** — 浅色/深色；中英文切换不刷新页面
 - **自动保存** — 500ms 防抖；关闭标签 / 切后台强制落盘
 - **CLI** — `./mindmap xxx.json`；相同内容去重；端口自动探测
@@ -74,14 +77,16 @@ export PATH="$PATH:/path/to/mindmap"
 |--------|------|
 | Tab | 添加子节点 |
 | Enter | 添加兄弟节点 |
-| Space | 编辑节点 |
+| Ctrl+Enter | 添加父节点 |
+| F2 / 双击 | 编辑节点 |
 | Delete / Backspace | 删除节点 |
 | Ctrl+Z / Ctrl+Y | 撤销 / 重做 |
 | Ctrl+S | 保存 |
 | Ctrl/Cmd+F | 搜索节点 |
-| 滚轮 | 缩放 |
-| 拖拽空白区 | 平移画布 |
-| 拖入 .json / .md | 导入文件 |
+| F1 | 居中画布 |
+| 滚轮 / Ctrl+± | 缩放 |
+| 拖拽空白区 / Space+拖拽 | 平移画布 |
+| 拖入 .json / .md | 导入文件或恢复备份 |
 
 ## 技术栈
 
@@ -95,14 +100,27 @@ export PATH="$PATH:/path/to/mindmap"
 
 ```
 .
-├── index.html
-├── vendor/
-├── server.py
-├── mindmap
+├── index.html          # HTML 入口与 PWA 元信息
+├── styles.css          # Apple 风格样式与 Mind Elixir 适配
+├── i18n.js             # 中英文国际化
+├── app.js              # 核心解析逻辑 (MindMapCore) 与应用主控 (App)
+├── manifest.json       # PWA 应用清单
+├── sw.js               # PWA 离线缓存 Service Worker
+├── icon.svg / icon-192.png / icon-512.png
+├── tests/core.test.js  # 核心逻辑单元测试 (npm test)
+├── vendor/             # 离线第三方依赖
+├── server.py           # 本地多线程 HTTP 服务
+├── mindmap             # CLI 启动脚本
 ├── scripts/vendor-deps.js
-├── src-tauri/
+├── src-tauri/          # Tauri 2 桌面端外壳
 ├── CLAUDE.md
 └── README.md
+```
+
+## 测试
+
+```bash
+npm test
 ```
 
 ## 桌面端
