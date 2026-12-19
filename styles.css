@@ -735,6 +735,16 @@ button:focus-visible { outline: none; }
     opacity: .85;
   }
 }
+#map .tags span {
+  border-radius: 5px;
+  padding: 2px 6px;
+  font-weight: 500;
+}
+[data-theme="dark"] #map .tags span {
+  background: rgba(10, 132, 255, 0.22);
+  color: #64d2ff;
+  border: 1px solid rgba(100, 210, 255, 0.24);
+}
 
 /* Empty state */
 .empty-state {
@@ -920,13 +930,96 @@ button:focus-visible { outline: none; }
   color: #fff;
   border-color: var(--accent);
 }
-.modal-actions button.primary:hover { background: var(--accent-hover); }
+.modal-actions button:disabled {
+  opacity: .45;
+  cursor: not-allowed;
+}
+.modal-actions button.primary:not(:disabled):hover { background: var(--accent-hover); }
 .modal-actions button.danger {
   background: var(--danger);
   color: #fff;
   border-color: var(--danger);
 }
 .modal-actions button.danger:hover { background: var(--danger-hover); }
+
+/* XMind multi-sheet picker modal */
+.xmind-sheets-modal {
+  width: 440px;
+  max-height: 78vh;
+  display: flex;
+  flex-direction: column;
+}
+.xmind-sheets-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 6px;
+}
+.xmind-sheets-head h3 { margin: 0; }
+.xmind-sheets-modal .link-btn {
+  border: none;
+  background: transparent;
+  color: var(--accent);
+  font-size: 12px;
+  font-family: inherit;
+  cursor: pointer;
+  padding: 3px 6px;
+  border-radius: var(--radius-sm);
+}
+.xmind-sheets-modal .link-btn:hover { background: var(--accent-soft); }
+.xmind-sheets-modal .hint {
+  font-size: 12px;
+  color: var(--text-secondary);
+  margin-bottom: 12px;
+  line-height: 1.5;
+}
+.xmind-sheets-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  max-height: 300px;
+  overflow-y: auto;
+  padding-right: 2px;
+}
+.xmind-sheet-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--bg);
+  cursor: pointer;
+  transition: border-color var(--transition), background var(--transition);
+}
+.xmind-sheet-item:hover {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+.xmind-sheet-item input[type="checkbox"] {
+  width: 15px;
+  height: 15px;
+  accent-color: var(--accent);
+  flex-shrink: 0;
+  cursor: pointer;
+}
+.xmind-sheet-title {
+  flex: 1;
+  min-width: 0;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--text);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.xmind-sheet-meta {
+  font-size: 11px;
+  color: var(--text-secondary);
+  white-space: nowrap;
+  flex-shrink: 0;
+}
 
 /* Shortcuts panel */
 .shortcuts-panel {

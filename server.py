@@ -17,19 +17,24 @@ class ReusableServer(socketserver.ThreadingTCPServer):
 
 
 def main():
-    # If a JSON file is provided, copy it as auto-load.json
+    auto_json = os.path.join(DIR, 'auto-load.json')
+    auto_xmind = os.path.join(DIR, 'auto-load.xmind')
+    for stale in (auto_json, auto_xmind):
+        if os.path.exists(stale):
+            os.remove(stale)
+
+    # If a JSON or XMind file is provided, copy it as auto-load.json / auto-load.xmind
     if len(sys.argv) > 1:
         src = sys.argv[1]
         if not os.path.isfile(src):
             print(f'[mindmap] ERROR: file not found: {src}', file=sys.stderr)
             sys.exit(1)
-        dst = os.path.join(DIR, 'auto-load.json')
-        shutil.copy(src, dst)
-        print(f'[mindmap] Data: {src} -> auto-load.json', flush=True)
-    else:
-        auto = os.path.join(DIR, 'auto-load.json')
-        if os.path.exists(auto):
-            os.remove(auto)
+        if src.lower().endswith('.xmind'):
+            shutil.copy(src, auto_xmind)
+            print(f'[mindmap] Data: {src} -> auto-load.xmind', flush=True)
+        else:
+            shutil.copy(src, auto_json)
+            print(f'[mindmap] Data: {src} -> auto-load.json', flush=True)
 
     os.chdir(DIR)
 

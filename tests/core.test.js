@@ -1,5 +1,6 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
+const zlib = require('node:zlib');
 const Core = require('../app.js');
 
 // ===== markdownToNodeData =====
@@ -214,4 +215,301 @@ test('sortMapsList keeps pinned maps on top and respects sort mode', () => {
   assert.deepEqual(Core.sortMapsList(maps, 'updated').map((m) => m.id), ['c', 'b', 'a']);
   assert.deepEqual(Core.sortMapsList(maps, 'created').map((m) => m.id), ['c', 'a', 'b']);
   assert.deepEqual(Core.sortMapsList(maps, 'name').map((m) => m.id), ['c', 'b', 'a']);
+});
+
+// ===== ZIP Helper for XMind Tests =====
+function buildZipBuffer(entries) {
+  const localParts = [];
+  const cdParts = [];
+  let offset = 0;
+
+  for (const entry of entries) {
+    const nameBuf = Buffer.from(entry.name, 'utf8');
+    const rawBuf = Buffer.isBuffer(entry.data) ? entry.data : Buffer.from(String(entry.data), 'utf8');
+    const method = entry.method === 0 ? 0 : 8;
+    const compBuf = method === 8 ? zlib.deflateRawSync(rawBuf) : rawBuf;
+    const flags = (entry.flags || 0) | 0x0800; // UTF-8 filename flag
+    const useDataDesc = !!(flags & 0x08);
+
+    const lh = Buffer.alloc(30);
+    lh.writeUInt32LE(0x04034b50, 0);
+    lh.writeUInt16LE(20, 4);
+    lh.writeUInt16LE(flags, 6);
+    lh.writeUInt16LE(method, 8);
+    lh.writeUInt32LE(0, 14); // CRC32 omitted for parser test
+    lh.writeUInt32LE(useDataDesc ? 0 : compBuf.length, 18);
+    lh.writeUInt32LE(useDataDesc ? 0 : rawBuf.length, 22);
+    lh.writeUInt16LE(nameBuf.length, 26);
+    lh.writeUInt16LE(0, 28);
+
+    const dd = useDataDesc ? Buffer.alloc(16) : Buffer.alloc(0);
+    if (useDataDesc) {
+      dd.writeUInt32LE(0x08074b50, 0);
+      dd.writeUInt32LE(0, 4);
+      dd.writeUInt32LE(compBuf.length, 8);
+      dd.writeUInt32LE(rawBuf.length, 12);
+    }
+
+    const cd = Buffer.alloc(46);
+    cd.writeUInt32LE(0x02014b50, 0);
+    cd.writeUInt16LE(20, 4);
+    cd.writeUInt16LE(20, 6);
+    cd.writeUInt16LE(flags, 8);
+    cd.writeUInt16LE(method, 10);
+    cd.writeUInt32LE(0, 16);
+    cd.writeUInt32LE(compBuf.length, 20);
+    cd.writeUInt32LE(entry.fakeUncompSize ?? rawBuf.length, 24);
+    cd.writeUInt16LE(nameBuf.length, 28);
+    cd.writeUInt16LE(0, 30);
+    cd.writeUInt16LE(0, 32);
+    cd.writeUInt32LE(offset, 42);
+
+    localParts.push(lh, nameBuf, compBuf, dd);
+    cdParts.push(cd, nameBuf);
+    offset += lh.length + nameBuf.length + compBuf.length + dd.length;
+  }
+
+  const cdBuf = Buffer.concat(cdParts);
+  const eocd = Buffer.alloc(22);
+  eocd.writeUInt32LE(0x06054b50, 0);
+  eocd.writeUInt16LE(entries.length, 8);
+  eocd.writeUInt16LE(entries.length, 10);
+  eocd.writeUInt32LE(cdBuf.length, 12);
+  eocd.writeUInt32LE(offset, 16);
+  eocd.writeUInt16LE(0, 20);
+
+  return new Uint8Array(Buffer.concat([...localParts, cdBuf, eocd]));
+}
+
+// ===== Zero-Dependency ZIP Reader Tests =====
+test('unzipEntries extracts Stored and Deflate entries including data-descriptor flags', async () => {
+  const zip = buildZipBuffer([
+    { name: 'stored.txt', data: 'Hello 思维导图', method: 0 },
+    { name: 'dir/content.json', data: '{"ok":true}', method: 8, flags: 0x08 },
+    { name: 'Thumbnails/thumbnail.png', data: Buffer.alloc(1024, 7), method: 8 },
+  ]);
+
+  const out = await Core.unzipEntries(zip, {
+    filter: (name) => !name.startsWith('Thumbnails/'),
+  });
+  const dec = new TextDecoder('utf-8');
+  assert.equal(dec.decode(out['stored.txt']), 'Hello 思维导图');
+  assert.equal(dec.decode(out['dir/content.json']), '{"ok":true}');
+  assert.equal(out['Thumbnails/thumbnail.png'], undefined);
+});
+
+test('unzipEntries rejects invalid, encrypted, and oversized archives', async () => {
+  await assert.rejects(
+    () => Core.unzipEntries(new Uint8Array([1, 2, 3, 4])),
+    /XMIND_INVALID_ZIP/
+  );
+
+  const encryptedZip = buildZipBuffer([
+    { name: 'content.json', data: '[]', method: 8, flags: 0x01 },
+  ]);
+  await assert.rejects(
+    () => Core.unzipEntries(encryptedZip),
+    /XMIND_ENCRYPTED/
+  );
+
+  const hugeZip = buildZipBuffer([
+    { name: 'content.json', data: '[]', method: 0, fakeUncompSize: 50 * 1024 * 1024 },
+  ]);
+  await assert.rejects(
+    () => Core.unzipEntries(hugeZip, { maxBytes: 1024 }),
+    /XMIND_TOO_LARGE/
+  );
+});
+
+// ===== XMind content.json Parser Tests =====
+test('parseXMindJson maps multi-sheet tree, notes, links, tags, markers, arrows, summaries, and floating topics', () => {
+  const contentJson = [
+    {
+      id: 'sheet-1',
+      title: '产品规划',
+      rootTopic: {
+        id: 'root-1',
+        title: 'Mind Map 2.0',
+        labels: ['Roadmap', '2026'],
+        markers: [{ markerId: 'priority-1' }, { markerId: 'star-yellow' }],
+        image: { src: 'xap:resources/cover.png' },
+        notes: { plain: { content: '主路线图备注' } },
+        children: {
+          attached: [
+            {
+              id: 't-a',
+              title: '核心功能',
+              branch: 'folded',
+              href: 'https://example.com/spec',
+              notes: { realHTML: { content: '<p>第一行<br/>第二行 &amp; 细节</p>' } },
+              children: {
+                callout: [{ id: 'co-1', title: '重要提醒' }],
+                attached: [
+                  { id: 't-a1', title: 'XMind 导入', href: 'javascript:alert(1)' },
+                ],
+              },
+            },
+            {
+              id: 't-b',
+              title: '发布计划',
+              notes: { ops: { ops: [{ insert: 'Q1 发布\n' }, { insert: 'Q2 迭代' }] } },
+              markers: [{ markerId: 'task-done' }],
+            },
+          ],
+          summary: [
+            { id: 'sum-topic-1', title: '上半年重点' },
+          ],
+          detached: [
+            { id: 'float-1', title: '灵感备忘' },
+          ],
+        },
+        summaries: [
+          { id: 'sum-1', range: '(0,1)', topicId: 'sum-topic-1' },
+        ],
+      },
+      relationships: [
+        { id: 'rel-1', end1Id: 't-a', end2Id: 't-b', title: '依赖' },
+        { id: 'rel-bad', end1Id: 't-a', end2Id: 'missing-id', title: '无效' },
+      ],
+    },
+    {
+      id: 'sheet-2',
+      title: '第二画布',
+      rootTopic: {
+        id: 'root-2',
+        title: '第二主题',
+        children: { attached: [{ id: 's2-1', title: '分支 1' }] },
+      },
+    },
+  ];
+
+  const sheets = Core.parseXMindJson(contentJson, {
+    untitled: '未命名',
+    floatingLabel: '自由主题',
+    summaryFallback: '摘要',
+  });
+
+  assert.equal(sheets.length, 2);
+
+  const s1 = sheets[0];
+  assert.equal(s1.sheetTitle, '产品规划');
+  assert.equal(s1.skippedImages, 1);
+  assert.equal(s1.data.nodeData.topic, 'Mind Map 2.0');
+  assert.deepEqual(s1.data.nodeData.tags, ['Roadmap', '2026']);
+  assert.deepEqual(s1.data.nodeData.icons, ['1️⃣', '⭐']);
+  assert.equal(s1.data.nodeData.note, '主路线图备注');
+
+  // 2 attached + 1 floating group
+  assert.equal(s1.data.nodeData.children.length, 3);
+  const childA = s1.data.nodeData.children[0];
+  assert.equal(childA.expanded, false);
+  assert.equal(childA.hyperLink, 'https://example.com/spec');
+  assert.match(childA.note, /第一行\n第二行 & 细节/);
+  assert.match(childA.note, /> 重要提醒/);
+  // Unsafe javascript: href stripped
+  assert.equal(childA.children[0].hyperLink, undefined);
+
+  const childB = s1.data.nodeData.children[1];
+  assert.equal(childB.note, 'Q1 发布\nQ2 迭代');
+  assert.deepEqual(childB.icons, ['✅']);
+
+  const floatingGrp = s1.data.nodeData.children[2];
+  assert.equal(floatingGrp.topic, '自由主题');
+  assert.equal(floatingGrp.children[0].topic, '灵感备忘');
+
+  // Relationships & Summaries
+  assert.equal(s1.data.arrows.length, 1);
+  assert.deepEqual(s1.data.arrows[0], { id: 'rel-1', label: '依赖', from: 't-a', to: 't-b' });
+  assert.equal(s1.data.summaries.length, 1);
+  assert.deepEqual(s1.data.summaries[0], { id: 'sum-1', parent: 'root-1', start: 0, end: 1, label: '上半年重点' });
+
+  // Second sheet
+  assert.equal(sheets[1].sheetTitle, '第二画布');
+  assert.equal(sheets[1].data.nodeData.children[0].topic, '分支 1');
+});
+
+// ===== XMind 8 content.xml Parser Tests =====
+test('parseXMindXml parses legacy XMind 8 XML structure cleanly', () => {
+  const xml = `<?xml version="1.0" encoding="UTF-8" standalone="no"?>
+  <xmap-content xmlns="urn:xmind:xmap:xmlns:content:2.0" xmlns:xlink="http://www.w3.org/1999/xlink" xmlns:xhtml="http://www.w3.org/1999/xhtml">
+    <sheet id="sh1">
+      <title>XMind 8 画布</title>
+      <topic id="r1">
+        <title>中心节点 &amp; 测试</title>
+        <xhtml:img xhtml:src="xap:attachments/pic.png"/>
+        <labels><label>老版本</label></labels>
+        <marker-refs><marker-ref marker-id="flag-red"/></marker-refs>
+        <children>
+          <topics type="attached">
+            <topic id="c1" branch="folded" xlink:href="https://xmind.app">
+              <title>分支 A</title>
+              <notes><plain>XML 笔记内容</plain></notes>
+            </topic>
+            <topic id="c2">
+              <title>分支 B</title>
+            </topic>
+          </topics>
+          <topics type="summary">
+            <topic id="st1"><title>汇总 A-B</title></topic>
+          </topics>
+          <topics type="detached">
+            <topic id="fl1"><title>悬空想法</title></topic>
+          </topics>
+        </children>
+        <summaries>
+          <summary id="s1" range="(0,1)" topic-id="st1"/>
+        </summaries>
+      </topic>
+      <relationships>
+        <relationship id="rel1" end1="c1" end2="c2"><title>关联</title></relationship>
+      </relationships>
+    </sheet>
+  </xmap-content>`;
+
+  const sheets = Core.parseXMindXml(xml, { floatingLabel: '自由主题' });
+  assert.equal(sheets.length, 1);
+  const s = sheets[0];
+  assert.equal(s.sheetTitle, 'XMind 8 画布');
+  assert.equal(s.skippedImages, 1);
+  assert.equal(s.data.nodeData.topic, '中心节点 & 测试');
+  assert.deepEqual(s.data.nodeData.tags, ['老版本']);
+  assert.deepEqual(s.data.nodeData.icons, ['🚩']);
+  assert.equal(s.data.nodeData.children[0].expanded, false);
+  assert.equal(s.data.nodeData.children[0].hyperLink, 'https://xmind.app/');
+  assert.equal(s.data.nodeData.children[0].note, 'XML 笔记内容');
+  assert.equal(s.data.nodeData.children[2].topic, '自由主题');
+  assert.equal(s.data.nodeData.children[2].children[0].topic, '悬空想法');
+  assert.deepEqual(s.data.arrows, [{ id: 'rel1', label: '关联', from: 'c1', to: 'c2' }]);
+  assert.deepEqual(s.data.summaries, [{ id: 's1', parent: 'r1', start: 0, end: 1, label: '汇总 A-B' }]);
+});
+
+test('parseXMindBytes prefers content.json over stub content.xml and falls back to XML', async () => {
+  const modernArchive = buildZipBuffer([
+    {
+      name: 'content.json',
+      data: JSON.stringify([{ id: 's1', title: 'Modern', rootTopic: { id: 'r1', title: 'Modern Root' } }]),
+      method: 8,
+    },
+    {
+      name: 'content.xml',
+      data: '<xmap-content><sheet id="s"><topic id="r"><title>Stub Warning</title></topic></sheet></xmap-content>',
+      method: 8,
+    },
+  ]);
+
+  const resModern = await Core.parseXMindBytes(modernArchive);
+  assert.equal(resModern.format, 'json');
+  assert.equal(resModern.sheets[0].data.nodeData.topic, 'Modern Root');
+
+  const legacyArchive = buildZipBuffer([
+    {
+      name: 'content.xml',
+      data: '<xmap-content><sheet id="s"><title>Legacy</title><topic id="r"><title>Legacy Root</title></topic></sheet></xmap-content>',
+      method: 8,
+    },
+  ]);
+
+  const resLegacy = await Core.parseXMindBytes(legacyArchive);
+  assert.equal(resLegacy.format, 'xml');
+  assert.equal(resLegacy.sheets[0].data.nodeData.topic, 'Legacy Root');
 });

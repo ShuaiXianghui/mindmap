@@ -285,13 +285,13 @@
 </div>
 
 <!-- Import input -->
-<input type="file" id="import-input" accept=".json,.md,.markdown,.txt,application/json,text/markdown,text/plain" onchange="App.importFile(event)">
+<input type="file" id="import-input" accept=".xmind,.json,.md,.markdown,.txt,application/vnd.xmind.workbook,application/json,text/markdown,text/plain" onchange="App.importFile(event)">
 
 <!-- Drop overlay -->
 <div class="drop-overlay hidden" id="drop-overlay">
   <div class="drop-card">
-    <strong data-i18n="dropImport">Drop to import JSON / Markdown / Backup</strong>
-    <span data-i18n="dropImportHint">.json · .md · .txt</span>
+    <strong data-i18n="dropImport">Drop to import XMind / JSON / Markdown / Backup</strong>
+    <span data-i18n="dropImportHint">.xmind · .json · .md · .txt</span>
   </div>
 </div>
 <div id="toast-stack" aria-live="polite"></div>
@@ -320,6 +320,22 @@
     <div class="modal-actions">
       <button type="button" id="confirm-modal-cancel">Cancel</button>
       <button type="button" id="confirm-modal-ok" class="primary">Confirm</button>
+    </div>
+  </div>
+</div>
+
+<!-- XMind Multi-Sheet Picker Modal -->
+<div class="modal-overlay hidden" id="xmind-sheets-overlay">
+  <div class="modal xmind-sheets-modal" role="dialog" aria-modal="true" aria-labelledby="xmind-sheets-title">
+    <div class="xmind-sheets-head">
+      <h3 id="xmind-sheets-title" data-i18n="xmindMultiTitle">Select XMind Sheets</h3>
+      <button type="button" class="link-btn" id="xmind-sheets-toggle-all" onclick="App.toggleAllXMindSheets()" data-i18n="deselectAll">Deselect all</button>
+    </div>
+    <p class="hint" id="xmind-sheets-subtitle"></p>
+    <div class="xmind-sheets-list" id="xmind-sheets-list"></div>
+    <div class="modal-actions">
+      <button type="button" onclick="App.closeXMindSheetPicker()" data-i18n="cancel">Cancel</button>
+      <button type="button" class="primary" id="xmind-sheets-confirm" onclick="App.confirmXMindSheetPicker()">Import</button>
     </div>
   </div>
 </div>

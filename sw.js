@@ -1,4 +1,4 @@
-const CACHE_NAME = 'mindmap-pwa-v1';
+const CACHE_NAME = 'mindmap-pwa-v2';
 
 const APP_SHELL = [
   './',
@@ -43,7 +43,7 @@ self.addEventListener('fetch', (event) => {
 
   const url = new URL(req.url);
   if (url.origin !== self.location.origin) return;
-  if (url.pathname.endsWith('/auto-load.json')) return;
+  if (url.pathname.endsWith('/auto-load.json') || url.pathname.endsWith('/auto-load.xmind')) return;
 
   // Cache-first for vendored libraries & static icons
   if (url.pathname.includes('/vendor/') || /\.(png|svg|ico)$/i.test(url.pathname)) {

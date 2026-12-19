@@ -431,6 +431,756 @@ const MindMapCore = (() => {
     });
   }
 
+  // ===== Zero-Dependency ZIP Reader & XMind (.xmind) Parsers =====
+  function decodeXmlEntities(str) {
+    return String(str == null ? '' : str)
+      .replace(/&#x([0-9a-fA-F]+);/g, function(_, hex) {
+        var cp = parseInt(hex, 16);
+        return isNaN(cp) ? '' : String.fromCodePoint(cp);
+      })
+      .replace(/&#(\d+);/g, function(_, dec) {
+        var cp = parseInt(dec, 10);
+        return isNaN(cp) ? '' : String.fromCodePoint(cp);
+      })
+      .replace(/&nbsp;/g, ' ')
+      .replace(/&quot;/g, '"')
+      .replace(/&apos;/g, "'")
+      .replace(/&lt;/g, '<')
+      .replace(/&gt;/g, '>')
+      .replace(/&amp;/g, '&');
+  }
+
+  function stripHtmlToText(html) {
+    var s = String(html || '');
+    s = s.replace(/<br\s*\/?>/gi, '\n')
+      .replace(/<\/(p|div|li|h[1-6]|tr)>/gi, '\n')
+      .replace(/<[^>]+>/g, '');
+    s = decodeXmlEntities(s).replace(/\r\n/g, '\n').replace(/\n{3,}/g, '\n\n');
+    return s.trim();
+  }
+
+  async function inflateRawBytes(compressed, maxBytes) {
+    if (typeof process !== 'undefined' && process.versions && process.versions.node && typeof require === 'function') {
+      var zlib = require('zlib');
+      var buf = zlib.inflateRawSync(compressed, { maxOutputLength: maxBytes });
+      return new Uint8Array(buf.buffer, buf.byteOffset, buf.byteLength);
+    }
+    if (typeof DecompressionStream !== 'function') {
+      throw new Error('XMIND_UNSUPPORTED_BROWSER');
+    }
+    var ds = new DecompressionStream('deflate-raw');
+    var writer = ds.writable.getWriter();
+    var writeErr = null;
+    var writePromise = writer.write(compressed)
+      .then(function() { return writer.close(); })
+      .catch(function(err) { writeErr = err; });
+    var reader = ds.readable.getReader();
+    var chunks = [];
+    var total = 0;
+    try {
+      while (true) {
+        var res = await reader.read();
+        if (res.done) break;
+        total += res.value.byteLength;
+        if (total > maxBytes) {
+          try { await reader.cancel(); } catch (e) {}
+          throw new Error('XMIND_TOO_LARGE');
+        }
+        chunks.push(res.value);
+      }
+    } finally {
+      await writePromise;
+    }
+    if (writeErr) throw writeErr;
+    var out = new Uint8Array(total);
+    var offset = 0;
+    for (var i = 0; i < chunks.length; i++) {
+      out.set(chunks[i], offset);
+      offset += chunks[i].byteLength;
+    }
+    return out;
+  }
+
+  // Reads ZIP Central Directory cleanly (supports Stored & Deflate-Raw + data descriptors)
+  async function unzipEntries(inputBytes, opts) {
+    opts = opts || {};
+    var maxBytes = opts.maxBytes || (20 * 1024 * 1024);
+    var filter = typeof opts.filter === 'function' ? opts.filter : null;
+    var bytes = inputBytes instanceof Uint8Array
+      ? inputBytes
+      : (inputBytes instanceof ArrayBuffer ? new Uint8Array(inputBytes) : null);
+    if (!bytes || bytes.byteLength < 22) {
+      throw new Error('XMIND_INVALID_ZIP');
+    }
+
+    var dv = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+    // Locate End of Central Directory (EOCD: 0x06054b50)
+    var minPos = Math.max(0, bytes.byteLength - 65557);
+    var eocdPos = -1;
+    for (var pos = bytes.byteLength - 22; pos >= minPos; pos--) {
+      if (dv.getUint32(pos, true) === 0x06054b50) {
+        var commentLen = dv.getUint16(pos + 20, true);
+        if (pos + 22 + commentLen === bytes.byteLength) {
+          eocdPos = pos;
+          break;
+        }
+      }
+    }
+    if (eocdPos === -1) {
+      throw new Error('XMIND_INVALID_ZIP');
+    }
+
+    var entryCount = dv.getUint16(eocdPos + 10, true);
+    var cdSize = dv.getUint32(eocdPos + 12, true);
+    var cdOffset = dv.getUint32(eocdPos + 16, true);
+    if (cdOffset + cdSize > bytes.byteLength) {
+      throw new Error('XMIND_INVALID_ZIP');
+    }
+
+    var decoder = new TextDecoder('utf-8');
+    var result = Object.create(null);
+    var p = cdOffset;
+    var cdEnd = cdOffset + cdSize;
+
+    for (var idx = 0; idx < entryCount && p + 46 <= cdEnd; idx++) {
+      if (dv.getUint32(p, true) !== 0x02014b50) {
+        throw new Error('XMIND_INVALID_ZIP');
+      }
+      var flags = dv.getUint16(p + 8, true);
+      var method = dv.getUint16(p + 10, true);
+      var compSize = dv.getUint32(p + 20, true);
+      var uncompSize = dv.getUint32(p + 24, true);
+      var nameLen = dv.getUint16(p + 28, true);
+      var extraLen = dv.getUint16(p + 30, true);
+      var cmtLen = dv.getUint16(p + 32, true);
+      var localOffset = dv.getUint32(p + 42, true);
+      if (p + 46 + nameLen > cdEnd) {
+        throw new Error('XMIND_INVALID_ZIP');
+      }
+      var entryName = decoder.decode(bytes.subarray(p + 46, p + 46 + nameLen)).replace(/\\/g, '/');
+      p += 46 + nameLen + extraLen + cmtLen;
+
+      if (entryName.endsWith('/')) continue;
+      if (filter && !filter(entryName)) continue;
+
+      if (flags & 1) {
+        throw new Error('XMIND_ENCRYPTED');
+      }
+      if (uncompSize > maxBytes) {
+        throw new Error('XMIND_TOO_LARGE');
+      }
+      if (localOffset + 30 > bytes.byteLength || dv.getUint32(localOffset, true) !== 0x04034b50) {
+        throw new Error('XMIND_INVALID_ZIP');
+      }
+      var lhNameLen = dv.getUint16(localOffset + 26, true);
+      var lhExtraLen = dv.getUint16(localOffset + 28, true);
+      var dataStart = localOffset + 30 + lhNameLen + lhExtraLen;
+      var dataEnd = dataStart + compSize;
+      if (dataEnd > bytes.byteLength) {
+        throw new Error('XMIND_INVALID_ZIP');
+      }
+      var compSlice = bytes.subarray(dataStart, dataEnd);
+
+      if (method === 0) {
+        if (compSlice.byteLength > maxBytes) throw new Error('XMIND_TOO_LARGE');
+        result[entryName] = compSlice.slice();
+      } else if (method === 8) {
+        result[entryName] = await inflateRawBytes(compSlice, maxBytes);
+      } else {
+        throw new Error('XMIND_UNSUPPORTED_METHOD');
+      }
+    }
+
+    return result;
+  }
+
+  var XMIND_MARKER_MAP = {
+    'priority-1': '1️⃣',
+    'priority-2': '2️⃣',
+    'priority-3': '3️⃣',
+    'priority-4': '4️⃣',
+    'priority-5': '5️⃣',
+    'priority-6': '6️⃣',
+    'priority-7': '7️⃣',
+    'priority-8': '8️⃣',
+    'priority-9': '9️⃣',
+    'task-start': '⭕',
+    'task-oct': '◔',
+    'task-quarter': '◔',
+    'task-3oct': '◑',
+    'task-half': '◑',
+    'task-5oct': '◕',
+    'task-3quar': '◕',
+    'task-7oct': '◕',
+    'task-done': '✅',
+    'task-pause': '⏸️',
+    'flag-red': '🚩',
+    'flag-orange': '🟧',
+    'flag-yellow': '🟨',
+    'flag-green': '🟩',
+    'flag-blue': '🟦',
+    'flag-purple': '🟪',
+    'flag-dark-blue': '🟦',
+    'flag-gray': '🏳️',
+    'smiley-smile': '😊',
+    'smiley-laugh': '😄',
+    'smiley-angry': '😠',
+    'smiley-cry': '😢',
+    'smiley-surprise': '😮',
+    'smiley-boring': '😐',
+    'symbol-question': '❓',
+    'symbol-exclam': '❗',
+    'symbol-info': 'ℹ️',
+    'symbol-right': '✔️',
+    'symbol-wrong': '❌',
+    'symbol-plus': '➕',
+    'symbol-minus': '➖',
+    'symbol-heart': '❤️',
+    'symbol-idea': '💡',
+    'other-lightbulb': '💡',
+    'other-calendar': '📅',
+    'other-clock': '⏰',
+    'other-yes': '👍',
+    'other-no': '👎',
+    'other-fire': '🔥',
+  };
+
+  function mapXMindMarker(markerId) {
+    if (!markerId) return null;
+    var key = String(markerId).trim();
+    if (XMIND_MARKER_MAP[key]) return XMIND_MARKER_MAP[key];
+    if (key.indexOf('star-') === 0) return '⭐';
+    if (key.indexOf('flag-') === 0) return '🚩';
+    if (key.indexOf('people-') === 0) return '👤';
+    if (key.indexOf('arrow-') === 0) return '➡️';
+    return null;
+  }
+
+  function parseXMindRange(rangeStr) {
+    var m = String(rangeStr || '').match(/^\(\s*(\d+)\s*,\s*(\d+)\s*\)$/);
+    if (!m) return null;
+    var start = parseInt(m[1], 10);
+    var end = parseInt(m[2], 10);
+    if (isNaN(start) || isNaN(end) || start < 0 || end < start) return null;
+    return { start: start, end: end };
+  }
+
+  function extractXMindNoteFromJson(notes) {
+    if (!notes || typeof notes !== 'object') return '';
+    if (notes.plain && typeof notes.plain.content === 'string' && notes.plain.content.trim()) {
+      return notes.plain.content.trim();
+    }
+    if (notes.realHTML && typeof notes.realHTML.content === 'string' && notes.realHTML.content.trim()) {
+      return stripHtmlToText(notes.realHTML.content);
+    }
+    if (notes.ops && Array.isArray(notes.ops.ops)) {
+      var joined = notes.ops.ops.map(function(op) {
+        return typeof op.insert === 'string' ? op.insert : '';
+      }).join('').trim();
+      if (joined) return joined;
+    }
+    return '';
+  }
+
+  function parseXMindJson(raw, opts) {
+    opts = opts || {};
+    var fallback = opts.untitled || 'Untitled';
+    var floatingLabel = opts.floatingLabel || 'Floating Topics';
+    var summaryFallback = opts.summaryFallback || 'Summary';
+
+    var rawSheets = Array.isArray(raw)
+      ? raw
+      : (raw && Array.isArray(raw.sheets) ? raw.sheets : (raw && raw.rootTopic ? [raw] : []));
+    var parsedSheets = [];
+
+    for (var sIdx = 0; sIdx < rawSheets.length; sIdx++) {
+      var sheet = rawSheets[sIdx];
+      if (!sheet || !sheet.rootTopic || typeof sheet.rootTopic !== 'object') continue;
+
+      var validIds = new Set();
+      var summaries = [];
+      var arrows = [];
+      var skippedImages = 0;
+      var nodeCount = 0;
+      var idSeq = 0;
+
+      function allocId(rawId) {
+        var base = rawId ? String(rawId) : ('xm_' + sIdx + '_' + (idSeq++));
+        var candidate = base;
+        var dup = 1;
+        while (validIds.has(candidate)) {
+          candidate = base + '_' + (dup++);
+        }
+        validIds.add(candidate);
+        return candidate;
+      }
+
+      function convertTopic(topic) {
+        if (!topic || typeof topic !== 'object') return null;
+        nodeCount++;
+        var id = allocId(topic.id);
+        var titleStr = topic.title != null && String(topic.title).trim() !== ''
+          ? String(topic.title).trim()
+          : fallback;
+
+        var node = {
+          id: id,
+          topic: titleStr,
+          expanded: !(topic.branch === 'folded' || topic.folded === true),
+        };
+
+        // Hyperlink (strictly http/https)
+        if (topic.href) {
+          var safeHref = normalizeSafeUrl(topic.href);
+          if (safeHref) node.hyperLink = safeHref;
+        }
+
+        // Notes (+ callouts appended cleanly)
+        var noteParts = [];
+        var mainNote = extractXMindNoteFromJson(topic.notes);
+        if (mainNote) noteParts.push(mainNote);
+
+        var childrenObj = topic.children && typeof topic.children === 'object' ? topic.children : null;
+        if (childrenObj && Array.isArray(childrenObj.callout) && childrenObj.callout.length) {
+          for (var ci = 0; ci < childrenObj.callout.length; ci++) {
+            var co = childrenObj.callout[ci];
+            if (co && co.title && String(co.title).trim()) {
+              noteParts.push('> ' + String(co.title).trim());
+            }
+          }
+        }
+        if (noteParts.length) {
+          node.note = noteParts.join('\n\n');
+        }
+
+        // Labels -> Mind Elixir tags
+        if (Array.isArray(topic.labels)) {
+          var tags = [];
+          for (var li = 0; li < topic.labels.length; li++) {
+            var lbl = String(topic.labels[li] || '').trim();
+            if (lbl) tags.push(lbl);
+          }
+          if (tags.length) node.tags = tags;
+        }
+
+        // Markers -> Mind Elixir icons
+        if (Array.isArray(topic.markers)) {
+          var icons = [];
+          for (var mi = 0; mi < topic.markers.length; mi++) {
+            var mObj = topic.markers[mi];
+            var emoji = mapXMindMarker(typeof mObj === 'string' ? mObj : (mObj && mObj.markerId));
+            if (emoji && icons.indexOf(emoji) === -1) icons.push(emoji);
+          }
+          if (icons.length) node.icons = icons;
+        }
+
+        // Track embedded images (skipped for localStorage safety)
+        if (topic.image && topic.image.src) {
+          skippedImages++;
+        }
+
+        // Attached children
+        var attachedNodes = [];
+        if (childrenObj && Array.isArray(childrenObj.attached)) {
+          for (var ai = 0; ai < childrenObj.attached.length; ai++) {
+            var kid = convertTopic(childrenObj.attached[ai]);
+            if (kid) attachedNodes.push(kid);
+          }
+        }
+
+        // Summaries (range indexes into attached children)
+        if (Array.isArray(topic.summaries) && attachedNodes.length > 0) {
+          var summaryTitles = Object.create(null);
+          if (childrenObj && Array.isArray(childrenObj.summary)) {
+            for (var si = 0; si < childrenObj.summary.length; si++) {
+              var st = childrenObj.summary[si];
+              if (st && st.id) summaryTitles[String(st.id)] = st.title != null ? String(st.title).trim() : '';
+            }
+          }
+          for (var sumIdx = 0; sumIdx < topic.summaries.length; sumIdx++) {
+            var sum = topic.summaries[sumIdx];
+            if (!sum) continue;
+            var parsedRange = parseXMindRange(sum.range);
+            if (!parsedRange) continue;
+            if (parsedRange.end >= attachedNodes.length) continue;
+            var sumLabel = (sum.topicId && summaryTitles[String(sum.topicId)]) || summaryFallback;
+            summaries.push({
+              id: sum.id ? String(sum.id) : ('xms_' + sIdx + '_' + summaries.length),
+              parent: node.id,
+              start: parsedRange.start,
+              end: parsedRange.end,
+              label: sumLabel,
+            });
+          }
+        }
+
+        // Detached / floating topics grouped under a dedicated branch so content is preserved
+        var allChildren = attachedNodes.slice();
+        if (childrenObj && Array.isArray(childrenObj.detached) && childrenObj.detached.length > 0) {
+          var floatingKids = [];
+          for (var fi = 0; fi < childrenObj.detached.length; fi++) {
+            var fk = convertTopic(childrenObj.detached[fi]);
+            if (fk) floatingKids.push(fk);
+          }
+          if (floatingKids.length > 0) {
+            nodeCount++;
+            allChildren.push({
+              id: allocId(node.id + '_floating'),
+              topic: floatingLabel,
+              expanded: true,
+              children: floatingKids,
+            });
+          }
+        }
+
+        if (allChildren.length > 0) {
+          node.children = allChildren;
+        }
+        return node;
+      }
+
+      var rootNode = convertTopic(sheet.rootTopic);
+      if (!rootNode) continue;
+      if (!rootNode.children) rootNode.children = [];
+
+      // Relationships -> Mind Elixir arrows
+      if (Array.isArray(sheet.relationships)) {
+        for (var ri = 0; ri < sheet.relationships.length; ri++) {
+          var rel = sheet.relationships[ri];
+          if (!rel) continue;
+          var fromId = rel.end1Id ? String(rel.end1Id) : '';
+          var toId = rel.end2Id ? String(rel.end2Id) : '';
+          if (!fromId || !toId || fromId === toId) continue;
+          if (!validIds.has(fromId) || !validIds.has(toId)) continue;
+          arrows.push({
+            id: rel.id ? String(rel.id) : ('xma_' + sIdx + '_' + arrows.length),
+            label: rel.title ? String(rel.title).trim() : '',
+            from: fromId,
+            to: toId,
+          });
+        }
+      }
+
+      var sheetTitle = (sheet.title && String(sheet.title).trim()) || rootNode.topic || fallback;
+      var mapData = { nodeData: rootNode };
+      if (arrows.length) mapData.arrows = arrows;
+      if (summaries.length) mapData.summaries = summaries;
+
+      parsedSheets.push({
+        sheetTitle: sheetTitle,
+        data: mapData,
+        nodeCount: nodeCount,
+        skippedImages: skippedImages,
+      });
+    }
+
+    return parsedSheets;
+  }
+
+  // Lightweight DOM-free XML parser (works identically in Browser & Node unit tests)
+  function parseSimpleXml(xmlText) {
+    var src = String(xmlText || '')
+      .replace(/^\uFEFF/, '')
+      .replace(/<\?[\s\S]*?\?>/g, '')
+      .replace(/<!--[\s\S]*?-->/g, '')
+      .replace(/<!DOCTYPE[\s\S]*?>/gi, '');
+
+    var root = { tag: '#root', attrs: {}, children: [], text: '' };
+    var stack = [root];
+    var tokenRe = /<!\[CDATA\[([\s\S]*?)\]\]>|<\/([A-Za-z_][\w:.-]*)\s*>|<([A-Za-z_][\w:.-]*)((?:\s+[^<>]*?)?)(\/?)>|([^<]+)/g;
+    var attrRe = /([A-Za-z_][\w:.-]*)\s*=\s*(?:"([^"]*)"|'([^']*)')/g;
+    var m;
+
+    while ((m = tokenRe.exec(src)) !== null) {
+      var cur = stack[stack.length - 1];
+      if (m[1] !== undefined) {
+        cur.text += m[1];
+      } else if (m[2] !== undefined) {
+        var closeTag = m[2];
+        for (var k = stack.length - 1; k >= 1; k--) {
+          if (stack[k].tag === closeTag) {
+            stack.length = k;
+            break;
+          }
+        }
+      } else if (m[3] !== undefined) {
+        var tagName = m[3];
+        var attrStr = m[4] || '';
+        var selfClosing = m[5] === '/';
+        var attrs = Object.create(null);
+        var am;
+        attrRe.lastIndex = 0;
+        while ((am = attrRe.exec(attrStr)) !== null) {
+          attrs[am[1]] = decodeXmlEntities(am[2] !== undefined ? am[2] : am[3]);
+        }
+        var elem = { tag: tagName, attrs: attrs, children: [], text: '' };
+        cur.children.push(elem);
+        if (!selfClosing) stack.push(elem);
+      } else if (m[6] !== undefined) {
+        cur.text += decodeXmlEntities(m[6]);
+      }
+    }
+    return root;
+  }
+
+  function parseXMindXml(xmlText, opts) {
+    opts = opts || {};
+    var fallback = opts.untitled || 'Untitled';
+    var floatingLabel = opts.floatingLabel || 'Floating Topics';
+    var summaryFallback = opts.summaryFallback || 'Summary';
+
+    var doc = parseSimpleXml(xmlText);
+    function localName(tag) {
+      var idx = tag.indexOf(':');
+      return idx === -1 ? tag : tag.slice(idx + 1);
+    }
+    function directChildren(el, name) {
+      var out = [];
+      for (var i = 0; i < el.children.length; i++) {
+        if (localName(el.children[i].tag) === name) out.push(el.children[i]);
+      }
+      return out;
+    }
+    function firstChild(el, name) {
+      for (var i = 0; i < el.children.length; i++) {
+        if (localName(el.children[i].tag) === name) return el.children[i];
+      }
+      return null;
+    }
+    function collectText(el) {
+      if (!el) return '';
+      var parts = [];
+      if (el.text) parts.push(el.text);
+      for (var i = 0; i < el.children.length; i++) {
+        var childText = collectText(el.children[i]);
+        if (childText) parts.push(childText);
+      }
+      return parts.join('\n').trim();
+    }
+
+    var xmap = firstChild(doc, 'xmap-content') || doc;
+    var sheetEls = directChildren(xmap, 'sheet');
+    var parsedSheets = [];
+
+    for (var sIdx = 0; sIdx < sheetEls.length; sIdx++) {
+      var sheetEl = sheetEls[sIdx];
+      var rootTopicEl = firstChild(sheetEl, 'topic');
+      if (!rootTopicEl) continue;
+
+      var validIds = new Set();
+      var summaries = [];
+      var arrows = [];
+      var skippedImages = 0;
+      var nodeCount = 0;
+      var idSeq = 0;
+
+      function allocId(rawId) {
+        var base = rawId ? String(rawId) : ('xmx_' + sIdx + '_' + (idSeq++));
+        var candidate = base;
+        var dup = 1;
+        while (validIds.has(candidate)) {
+          candidate = base + '_' + (dup++);
+        }
+        validIds.add(candidate);
+        return candidate;
+      }
+
+      function convertXmlTopic(topicEl) {
+        nodeCount++;
+        var id = allocId(topicEl.attrs.id);
+        var titleEl = firstChild(topicEl, 'title');
+        var titleText = titleEl && titleEl.text.trim() ? titleEl.text.trim() : fallback;
+
+        var node = {
+          id: id,
+          topic: titleText,
+          expanded: topicEl.attrs.branch !== 'folded',
+        };
+
+        var href = topicEl.attrs['xlink:href'] || topicEl.attrs.href;
+        if (href) {
+          var safeHref = normalizeSafeUrl(href);
+          if (safeHref) node.hyperLink = safeHref;
+        }
+
+        // Notes
+        var notesEl = firstChild(topicEl, 'notes');
+        if (notesEl) {
+          var plainEl = firstChild(notesEl, 'plain');
+          var htmlEl = firstChild(notesEl, 'html');
+          var noteText = (plainEl && plainEl.text.trim()) || (htmlEl && collectText(htmlEl)) || '';
+          if (noteText) node.note = noteText;
+        }
+
+        // Labels -> tags
+        var labelsEl = firstChild(topicEl, 'labels');
+        if (labelsEl) {
+          var labelEls = directChildren(labelsEl, 'label');
+          var tags = [];
+          for (var li = 0; li < labelEls.length; li++) {
+            var lbl = labelEls[li].text.trim();
+            if (lbl) tags.push(lbl);
+          }
+          if (tags.length) node.tags = tags;
+        }
+
+        // Marker refs -> icons
+        var markersEl = firstChild(topicEl, 'marker-refs');
+        if (markersEl) {
+          var mRefs = directChildren(markersEl, 'marker-ref');
+          var icons = [];
+          for (var mi = 0; mi < mRefs.length; mi++) {
+            var emoji = mapXMindMarker(mRefs[mi].attrs['marker-id']);
+            if (emoji && icons.indexOf(emoji) === -1) icons.push(emoji);
+          }
+          if (icons.length) node.icons = icons;
+        }
+
+        // Embedded image tracking
+        if (firstChild(topicEl, 'img')) {
+          skippedImages++;
+        }
+
+        // Children groups (<children><topics type="attached|detached|summary">)
+        var attachedNodes = [];
+        var floatingKids = [];
+        var summaryTitles = Object.create(null);
+        var childrenWrap = firstChild(topicEl, 'children');
+        if (childrenWrap) {
+          var topicGroups = directChildren(childrenWrap, 'topics');
+          for (var gi = 0; gi < topicGroups.length; gi++) {
+            var grp = topicGroups[gi];
+            var grpType = grp.attrs.type || 'attached';
+            var subTopics = directChildren(grp, 'topic');
+            if (grpType === 'attached') {
+              for (var ai = 0; ai < subTopics.length; ai++) {
+                attachedNodes.push(convertXmlTopic(subTopics[ai]));
+              }
+            } else if (grpType === 'detached') {
+              for (var di = 0; di < subTopics.length; di++) {
+                floatingKids.push(convertXmlTopic(subTopics[di]));
+              }
+            } else if (grpType === 'summary') {
+              for (var si = 0; si < subTopics.length; si++) {
+                var st = subTopics[si];
+                var stTitleEl = firstChild(st, 'title');
+                if (st.attrs.id) {
+                  summaryTitles[st.attrs.id] = stTitleEl ? stTitleEl.text.trim() : '';
+                }
+              }
+            }
+          }
+        }
+
+        // Summaries
+        var sumsEl = firstChild(topicEl, 'summaries');
+        if (sumsEl && attachedNodes.length > 0) {
+          var sumEls = directChildren(sumsEl, 'summary');
+          for (var sumIdx = 0; sumIdx < sumEls.length; sumIdx++) {
+            var sEl = sumEls[sumIdx];
+            var parsedRange = parseXMindRange(sEl.attrs.range);
+            if (!parsedRange || parsedRange.end >= attachedNodes.length) continue;
+            var tid = sEl.attrs['topic-id'];
+            summaries.push({
+              id: sEl.attrs.id || ('xmxs_' + sIdx + '_' + summaries.length),
+              parent: node.id,
+              start: parsedRange.start,
+              end: parsedRange.end,
+              label: (tid && summaryTitles[tid]) || summaryFallback,
+            });
+          }
+        }
+
+        var allChildren = attachedNodes.slice();
+        if (floatingKids.length > 0) {
+          nodeCount++;
+          allChildren.push({
+            id: allocId(node.id + '_floating'),
+            topic: floatingLabel,
+            expanded: true,
+            children: floatingKids,
+          });
+        }
+        if (allChildren.length > 0) node.children = allChildren;
+        return node;
+      }
+
+      var rootNode = convertXmlTopic(rootTopicEl);
+      if (!rootNode.children) rootNode.children = [];
+
+      // Relationships
+      var relsEl = firstChild(sheetEl, 'relationships');
+      if (relsEl) {
+        var relEls = directChildren(relsEl, 'relationship');
+        for (var ri = 0; ri < relEls.length; ri++) {
+          var relEl = relEls[ri];
+          var end1 = relEl.attrs.end1 || '';
+          var end2 = relEl.attrs.end2 || '';
+          if (!end1 || !end2 || end1 === end2) continue;
+          if (!validIds.has(end1) || !validIds.has(end2)) continue;
+          var rTitleEl = firstChild(relEl, 'title');
+          arrows.push({
+            id: relEl.attrs.id || ('xmxa_' + sIdx + '_' + arrows.length),
+            label: rTitleEl ? rTitleEl.text.trim() : '',
+            from: end1,
+            to: end2,
+          });
+        }
+      }
+
+      var sTitleEl = firstChild(sheetEl, 'title');
+      var sheetTitle = (sTitleEl && sTitleEl.text.trim()) || rootNode.topic || fallback;
+      var mapData = { nodeData: rootNode };
+      if (arrows.length) mapData.arrows = arrows;
+      if (summaries.length) mapData.summaries = summaries;
+
+      parsedSheets.push({
+        sheetTitle: sheetTitle,
+        data: mapData,
+        nodeCount: nodeCount,
+        skippedImages: skippedImages,
+      });
+    }
+
+    return parsedSheets;
+  }
+
+  async function parseXMindBytes(bytes, opts) {
+    opts = opts || {};
+    var entries = await unzipEntries(bytes, {
+      maxBytes: opts.maxBytes || (20 * 1024 * 1024),
+      filter: function(name) {
+        var lower = name.toLowerCase();
+        return lower === 'content.json' || lower === 'content.xml' ||
+          lower.endsWith('/content.json') || lower.endsWith('/content.xml');
+      },
+    });
+
+    var keys = Object.keys(entries);
+    var jsonKey = keys.find(function(k) { return k.toLowerCase() === 'content.json'; }) ||
+      keys.find(function(k) { return k.toLowerCase().endsWith('/content.json'); });
+    var xmlKey = keys.find(function(k) { return k.toLowerCase() === 'content.xml'; }) ||
+      keys.find(function(k) { return k.toLowerCase().endsWith('/content.xml'); });
+
+    var decoder = new TextDecoder('utf-8');
+    // Always prefer content.json over content.xml (modern XMind includes a placeholder content.xml)
+    if (jsonKey) {
+      var rawJson = JSON.parse(decoder.decode(entries[jsonKey]));
+      var jsonSheets = parseXMindJson(rawJson, opts);
+      if (jsonSheets.length > 0) {
+        return { format: 'json', sheets: jsonSheets };
+      }
+    }
+    if (xmlKey) {
+      var xmlText = decoder.decode(entries[xmlKey]);
+      var xmlSheets = parseXMindXml(xmlText, opts);
+      if (xmlSheets.length > 0) {
+        return { format: 'xml', sheets: xmlSheets };
+      }
+    }
+    throw new Error('XMIND_EMPTY');
+  }
+
   return {
     escapeHtmlStr,
     sanitizeFilename,
@@ -446,6 +1196,12 @@ const MindMapCore = (() => {
     buildBackupPayload,
     parseBackupPayload,
     sortMapsList,
+    unzipEntries,
+    parseSimpleXml,
+    mapXMindMarker,
+    parseXMindJson,
+    parseXMindXml,
+    parseXMindBytes,
   };
 })();
 
@@ -478,6 +1234,7 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
     let histLen = 0;
     let histIdx = -1;
     let confirmResolver = null;
+    let pendingXMindImport = null;
     let deferredInstallPrompt = null;
     let pendingBadgeFrame = null;
     const IFRAME_DEBOUNCE_MS = 400;
@@ -1769,7 +2526,9 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
       }
 
       var data = { nodeData: nodeData };
-      var name = nodeData.topic;
+      if (raw && Array.isArray(raw.arrows) && raw.arrows.length) data.arrows = raw.arrows;
+      if (raw && Array.isArray(raw.summaries) && raw.summaries.length) data.summaries = raw.summaries;
+      var name = opts.overrideName || nodeData.topic;
       var id = 'm_' + Date.now() + '_' + Math.random().toString(36).slice(2, 8);
       var contentHash = MindMapCore.contentHashOf(nodeData);
 
@@ -1783,23 +2542,220 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
         contentHash: contentHash,
       });
       saveState();
-      switchMap(id);
+      if (!opts.skipSwitch) {
+        switchMap(id);
+      }
       return { id: id, deduped: false };
+    }
+
+    function formatXMindError(err) {
+      var code = err && err.message ? String(err.message) : '';
+      if (code === 'XMIND_ENCRYPTED') return t('xmindEncrypted');
+      if (code === 'XMIND_INVALID_ZIP') return t('xmindInvalidZip');
+      if (code === 'XMIND_TOO_LARGE') return t('xmindTooLarge');
+      if (code === 'XMIND_EMPTY') return t('xmindEmpty');
+      if (code === 'XMIND_UNSUPPORTED_BROWSER') return t('xmindUnsupportedBrowser');
+      return code || t('unknownError');
+    }
+
+    function importPreparedXMindSheets(sheets, baseName, opts) {
+      opts = opts || {};
+      var dedupe = !!opts.dedupe;
+      var firstId = null;
+      var added = 0;
+      var deduped = 0;
+      var skippedImages = 0;
+
+      for (var i = 0; i < sheets.length; i++) {
+        var sheet = sheets[i];
+        skippedImages += sheet.skippedImages || 0;
+        var mapName = sheet.sheetTitle || baseName || t('untitledMap');
+        if (sheets.length > 1 && baseName &&
+            mapName.toLowerCase().indexOf(baseName.toLowerCase()) === -1) {
+          mapName = baseName + ' - ' + mapName;
+        }
+        var res = parseAndImport(sheet.data, opts.source || 'file', {
+          dedupe: dedupe,
+          overrideName: mapName,
+          skipSwitch: true,
+        });
+        if (res && res.id) {
+          if (!firstId) firstId = res.id;
+          if (res.deduped) deduped++;
+          else added++;
+        }
+      }
+
+      if (firstId) {
+        switchMap(firstId);
+      } else {
+        renderMapList();
+      }
+
+      if (opts.source === 'auto') {
+        if (added === 0 && deduped > 0) {
+          toast(t('autoImportExists'));
+        } else {
+          toast(t('xmindAutoImported').replace('{count}', String(added)));
+        }
+      } else if (sheets.length === 1) {
+        toast(t('xmindImportedSingle'));
+      } else {
+        toast(t('xmindImportedMulti').replace('{count}', String(added)));
+      }
+
+      if (skippedImages > 0) {
+        setTimeout(function() {
+          toast(t('xmindSkippedImages').replace('{count}', String(skippedImages)), 'warn');
+        }, 350);
+      }
+    }
+
+    function openXMindSheetPicker(sheets, baseName) {
+      pendingXMindImport = { sheets: sheets, baseName: baseName };
+      var overlay = document.getElementById('xmind-sheets-overlay');
+      var listEl = document.getElementById('xmind-sheets-list');
+      var subtitleEl = document.getElementById('xmind-sheets-subtitle');
+      if (!overlay || !listEl) {
+        importPreparedXMindSheets(sheets, baseName, { source: 'file', dedupe: false });
+        return;
+      }
+      if (subtitleEl) {
+        subtitleEl.textContent = t('xmindMultiHint')
+          .replace('{file}', baseName || 'XMind')
+          .replace('{count}', String(sheets.length));
+      }
+      var esc = MindMapCore.escapeHtmlStr;
+      listEl.innerHTML = sheets.map(function(s, idx) {
+        var meta = t('xmindSheetNodes').replace('{count}', String(s.nodeCount || 1));
+        return '<label class="xmind-sheet-item">' +
+          '<input type="checkbox" class="xmind-sheet-check" data-idx="' + idx + '" checked>' +
+          '<span class="xmind-sheet-title">' + esc(s.sheetTitle || t('untitledMap')) + '</span>' +
+          '<span class="xmind-sheet-meta">' + esc(meta) + '</span>' +
+          '</label>';
+      }).join('');
+
+      listEl.querySelectorAll('.xmind-sheet-check').forEach(function(cb) {
+        cb.addEventListener('change', updateXMindPickerButton);
+      });
+      updateXMindPickerButton();
+      overlay.classList.remove('hidden');
+    }
+
+    function updateXMindPickerButton() {
+      var listEl = document.getElementById('xmind-sheets-list');
+      var okBtn = document.getElementById('xmind-sheets-confirm');
+      var toggleBtn = document.getElementById('xmind-sheets-toggle-all');
+      if (!listEl || !okBtn) return;
+      var checks = listEl.querySelectorAll('.xmind-sheet-check');
+      var checked = 0;
+      for (var i = 0; i < checks.length; i++) {
+        if (checks[i].checked) checked++;
+      }
+      okBtn.disabled = checked === 0;
+      okBtn.textContent = t('xmindImportSelected').replace('{count}', String(checked));
+      if (toggleBtn) {
+        toggleBtn.textContent = checked === checks.length ? t('deselectAll') : t('selectAll');
+      }
+    }
+
+    function toggleAllXMindSheets() {
+      var listEl = document.getElementById('xmind-sheets-list');
+      if (!listEl) return;
+      var checks = listEl.querySelectorAll('.xmind-sheet-check');
+      var allChecked = true;
+      for (var i = 0; i < checks.length; i++) {
+        if (!checks[i].checked) { allChecked = false; break; }
+      }
+      for (var j = 0; j < checks.length; j++) {
+        checks[j].checked = !allChecked;
+      }
+      updateXMindPickerButton();
+    }
+
+    function closeXMindSheetPicker() {
+      pendingXMindImport = null;
+      var overlay = document.getElementById('xmind-sheets-overlay');
+      if (overlay) overlay.classList.add('hidden');
+    }
+
+    function confirmXMindSheetPicker() {
+      if (!pendingXMindImport) return;
+      var listEl = document.getElementById('xmind-sheets-list');
+      var chosen = [];
+      if (listEl) {
+        listEl.querySelectorAll('.xmind-sheet-check').forEach(function(cb) {
+          if (cb.checked) {
+            var idx = Number(cb.getAttribute('data-idx'));
+            if (pendingXMindImport.sheets[idx]) chosen.push(pendingXMindImport.sheets[idx]);
+          }
+        });
+      }
+      var baseName = pendingXMindImport.baseName;
+      closeXMindSheetPicker();
+      if (!chosen.length) return;
+      importPreparedXMindSheets(chosen, baseName, { source: 'file', dedupe: false });
+    }
+
+    async function importXMindBytes(bytes, filename, opts) {
+      opts = opts || {};
+      var baseName = filename ? String(filename).replace(/\.xmind$/i, '') : '';
+      var parsed = await MindMapCore.parseXMindBytes(bytes, {
+        untitled: t('untitled'),
+        floatingLabel: t('floatingTopics'),
+        summaryFallback: t('contextSummary'),
+      });
+      if (!parsed || !parsed.sheets || parsed.sheets.length === 0) {
+        throw new Error('XMIND_EMPTY');
+      }
+      if (parsed.sheets.length === 1 || opts.source === 'auto') {
+        importPreparedXMindSheets(parsed.sheets, baseName, opts);
+      } else {
+        openXMindSheetPicker(parsed.sheets, baseName);
+      }
+    }
+
+    async function importXMindFile(file) {
+      try {
+        var buf = typeof file.arrayBuffer === 'function'
+          ? await file.arrayBuffer()
+          : await new Promise(function(resolve, reject) {
+              var r = new FileReader();
+              r.onerror = function() { reject(new Error(t('fileReadFail'))); };
+              r.onload = function() { resolve(r.result); };
+              r.readAsArrayBuffer(file);
+            });
+        await importXMindBytes(new Uint8Array(buf), file.name, { source: 'file', dedupe: false });
+      } catch (e) {
+        console.error('[import-xmind] ERROR:', e);
+        toast(t('importFail') + formatXMindError(e), 'err');
+      }
     }
 
     function autoImport() {
       if (window.location.protocol === 'file:' || window.__TAURI__) return;
       fetch('./auto-load.json')
         .then(function(res) {
-          if (!res.ok) return;
-          return res.json();
+          if (res.ok) return res.json().then(function(raw) { return { kind: 'json', raw: raw }; });
+          return fetch('./auto-load.xmind').then(function(xRes) {
+            if (!xRes.ok) return null;
+            return xRes.arrayBuffer().then(function(buf) { return { kind: 'xmind', buf: buf }; });
+          });
         })
-        .then(function(raw) {
-          if (!raw) return;
-          var result = parseAndImport(raw, 'auto', { dedupe: true });
-          toast(result && result.deduped ? t('autoImportExists') : t('autoImported'));
+        .then(function(payload) {
+          if (!payload) return;
+          if (payload.kind === 'json' && payload.raw) {
+            var result = parseAndImport(payload.raw, 'auto', { dedupe: true });
+            toast(result && result.deduped ? t('autoImportExists') : t('autoImported'));
+          } else if (payload.kind === 'xmind' && payload.buf) {
+            return importXMindBytes(new Uint8Array(payload.buf), 'auto-load.xmind', { source: 'auto', dedupe: true });
+          }
         })
-        .catch(function() {});
+        .catch(function(e) {
+          if (e && e.message && e.message.indexOf('XMIND_') === 0) {
+            toast(t('importFail') + formatXMindError(e), 'err');
+          }
+        });
     }
 
     function importJSON(event) {
@@ -1814,6 +2770,29 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
     }
 
     function readAndImportFile(file) {
+      var lowerName = (file.name || '').toLowerCase();
+      if (lowerName.endsWith('.xmind')) {
+        importXMindFile(file);
+        return;
+      }
+      // Sniff ZIP magic header (PK\x03\x04) in case an .xmind file lost its extension
+      if (typeof file.slice === 'function' && typeof file.slice(0, 4).arrayBuffer === 'function') {
+        file.slice(0, 4).arrayBuffer().then(function(hdr) {
+          var b = new Uint8Array(hdr);
+          if (b.length >= 4 && b[0] === 0x50 && b[1] === 0x4b && b[2] === 0x03 && b[3] === 0x04) {
+            importXMindFile(file);
+          } else {
+            readTextImportFile(file);
+          }
+        }).catch(function() {
+          readTextImportFile(file);
+        });
+        return;
+      }
+      readTextImportFile(file);
+    }
+
+    function readTextImportFile(file) {
       var reader = new FileReader();
       reader.onerror = function() { toast(t('fileReadFail'), 'err'); };
       reader.onload = function() {
@@ -2388,6 +3367,14 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
         });
       }
 
+      // XMind multi-sheet picker modal
+      var xmindOverlay = document.getElementById('xmind-sheets-overlay');
+      if (xmindOverlay) {
+        xmindOverlay.addEventListener('click', function(e) {
+          if (e.target === xmindOverlay) closeXMindSheetPicker();
+        });
+      }
+
       // Right panel tabs & note edit/preview mode
       document.getElementById('tab-link').addEventListener('click', function() { setPanelTab('link'); });
       document.getElementById('tab-note').addEventListener('click', function() { setPanelTab('note'); });
@@ -2441,6 +3428,7 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
         if (e.key === 'Escape') {
           document.getElementById('shortcuts-panel').classList.add('hidden');
           closePasteMd();
+          closeXMindSheetPicker();
           closeNodeSearch();
           closeMenus();
           if (panelVisible && !typing) toggleRightPanel();
@@ -2506,6 +3494,9 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
       openPasteMd,
       closePasteMd,
       confirmPasteMd,
+      closeXMindSheetPicker,
+      confirmXMindSheetPicker,
+      toggleAllXMindSheets,
       copySelectionAsMarkdown,
       copySelectionAsJSON,
       installApp,

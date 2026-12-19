@@ -20,7 +20,8 @@ Zero-build, offline-capable single-page mind mapping app (PWA-ready). Renders wi
 ```bash
 open index.html
 ./mindmap                  # local server only (ThreadingTCPServer)
-./mindmap path/to/map.json # auto-load JSON
+./mindmap path/to/map.json   # auto-load JSON
+./mindmap path/to/map.xmind  # auto-load XMind (.xmind)
 npm test                   # run unit tests (node --test tests/core.test.js)
 ```
 
@@ -30,7 +31,7 @@ Desktop: `npm run dev` (cross-platform Node dev server `scripts/dev-server.js`) 
 
 - **State:** `{ maps, currentMapId, theme, sidebarCollapsed, sortBy }` → `localStorage` key `mindmap_app` (map meta includes `pinned`, `contentHash`, `createdAt`, `updatedAt`). Trees → `mindmap_data_<id>`.
 - **Format:** `{ nodeData: { topic, id, expanded, children, direction?, hyperLink?, note? } }` (`theme` stripped on load/save/share so app theme controls rendering cleanly).
-- **Import / Backup:** `normalizeNode` / `tryExtract` (JSON shapes); `markdownToNodeData` (headings, bullets, indent); `buildBackupPayload` / `parseBackupPayload` (full multi-map backup/restore with dedup); drag-drop + file input.
+- **Import / Backup:** `normalizeNode` / `tryExtract` (JSON shapes); `markdownToNodeData` (headings, bullets, indent); zero-dependency `unzipEntries` + `parseXMindBytes` / `parseXMindJson` / `parseXMindXml` (XMind ZEN/2020+ & XMind 8, multi-sheet picker, tags/icons/arrows/summaries/notes/links/floating topics); `buildBackupPayload` / `parseBackupPayload` (full multi-map backup/restore with dedup); drag-drop + file input.
 - **Dedup:** `contentHashOf` fingerprints topic/link/note/children (ignores volatile ids and `expanded`).
 - **Save:** 500ms debounce on `operation` / `changeDirection` / `expandNode` / undo / redo; `flushSave` on Ctrl+S, export, switch map, unload (`beforeunload` / `visibilitychange` / `pagehide`).
 - **Canvas controls:** Top toolbar Undo/Redo (synced with Mind Elixir history & cleared on map switch); bottom-right toolbar Fit (`scaleFit()`), Center, Fullscreen, Zoom ±, clickable `100%` zoom readout; clickable canvas note badges.

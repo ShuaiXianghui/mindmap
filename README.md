@@ -8,8 +8,8 @@
 # 打开应用（依赖已 vendored，可离线使用）
 open index.html
 
-# 或使用 CLI 一键加载导图
-./mindmap <你的导图.json>
+# 或使用 CLI 一键加载导图（支持 JSON / XMind）
+./mindmap <你的导图.json 或 .xmind>
 ```
 
 无需安装、无需注册、无需后端。第三方库位于 `vendor/`。
@@ -18,6 +18,7 @@ open index.html
 
 - **多导图管理** — 创建、切换、复制（Duplicate）、置顶（Pin）、重命名、自定义确认删除；支持按最近编辑 / 创建时间 / 名称排序与列表搜索
 - **全量备份与恢复** — 一键导出全部导图为单个 JSON 备份；恢复时自动去重合并，避免清缓存丢数据
+- **XMind 打开与导入（`.xmind`）** — 内置零依赖 ZIP 解析器，兼容新版 XMind（ZEN / 2020+ `content.json`）与老版 XMind 8（`content.xml`）；支持多画布勾选导入，保留笔记、链接、标签、图标标记、折叠态、自由主题、关系连线与概要
 - **智能导入** — 多种 JSON 格式自动识别（AI 友好）
 - **Markdown / 大纲导入** — 粘贴 `#` 标题、缩进或 `-` 列表；支持 `.md` 文件与拖拽导入
 - **多格式导出** — PNG / SVG / Markdown / JSON（文件名取导图名；优先 Mind Elixir 原生导出）
@@ -30,13 +31,14 @@ open index.html
 - **PWA 离线安装** — 内置 `manifest.json` 与 Service Worker，支持手机/桌面端作为独立应用离线使用
 - **主题 / 语言** — 浅色/深色；中英文切换不刷新页面
 - **自动保存** — 500ms 防抖；关闭标签 / 切后台强制落盘
-- **CLI** — `./mindmap xxx.json`；相同内容去重；端口自动探测
+- **CLI** — `./mindmap xxx.json` / `./mindmap xxx.xmind`；相同内容去重；端口自动探测
 - **桌面端** — Tauri 2（macOS / Windows）
 
 ## CLI 用法
 
 ```bash
 ./mindmap path/to/map.json
+./mindmap path/to/map.xmind
 ./mindmap   # 仅打开应用
 ```
 
